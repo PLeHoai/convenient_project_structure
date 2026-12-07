@@ -43,7 +43,8 @@
 		<module>cvp-security</module>
 		<module>cvp-common</module>
 		<module>cvp-common</module>
-	</modules>
+        <module>cvp-eventbus</module>
+    </modules>
 
 	<dependencyManagement>
 		<dependencies>
