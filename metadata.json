@@ -1,0 +1,5 @@
+{
+  "name": "CVP EventBus Explorer",
+  "description": "Developer workbench and live repository explorer for the cvp-eventbus and cvp-proto Java 21 / Spring Boot libraries.",
+  "requestFramePermissions": []
+}

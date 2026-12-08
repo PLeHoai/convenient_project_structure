@@ -1,0 +1,95 @@
+package com.convpack.eventbus.observability;
+
+import com.convpack.eventbus.api.CloudEventFactory;
+import io.cloudevents.CloudEvent;
+import org.slf4j.MDC;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * Propagates CloudEvents v1.0 observability context ({@code ce_id}, {@code ce_type},
+ * {@code ce_source}, {@code correlationid}, and W3C {@code traceparent}) into SLF4J {@link MDC}
+ * with guaranteed restoration on close.
+ *
+ * <p>Safe for Virtual Threads and pooled executors because prior MDC entries are captured and
+ * restored in {@link Scope#close()}.
+ */
+public final class EventMdcContext {
+
+    public static final String MDC_CE_ID = "ce_id";
+    public static final String MDC_CE_TYPE = "ce_type";
+    public static final String MDC_CE_SOURCE = "ce_source";
+    public static final String MDC_CORRELATION_ID = CloudEventFactory.EXT_CORRELATION_ID;
+    public static final String MDC_TRACEPARENT = CloudEventFactory.EXT_TRACEPARENT;
+
+    private static final List<String> MANAGED_KEYS = List.of(
+            MDC_CE_ID,
+            MDC_CE_TYPE,
+            MDC_CE_SOURCE,
+            MDC_CORRELATION_ID,
+            MDC_TRACEPARENT
+    );
+
+    private EventMdcContext() {
+    }
+
+    /**
+     * Opens a scoped SLF4J MDC binding populated from the given {@link CloudEvent}.
+     *
+     * @param event incoming or outgoing CloudEvent
+     * @return closeable scope restoring previous MDC values
+     */
+    public static Scope open(CloudEvent event) {
+        Objects.requireNonNull(event, "event must not be null");
+        Map<String, String> previous = new HashMap<>(MANAGED_KEYS.size());
+        for (String key : MANAGED_KEYS) {
+            previous.put(key, MDC.get(key));
+        }
+
+        putIfPresent(MDC_CE_ID, event.getId());
+        putIfPresent(MDC_CE_TYPE, event.getType());
+        putIfPresent(MDC_CE_SOURCE, event.getSource() != null ? event.getSource().toString() : null);
+
+        Object correlationId = event.getExtension(CloudEventFactory.EXT_CORRELATION_ID);
+        putIfPresent(MDC_CORRELATION_ID, correlationId != null ? correlationId.toString() : null);
+
+        Object traceparent = event.getExtension(CloudEventFactory.EXT_TRACEPARENT);
+        putIfPresent(MDC_TRACEPARENT, traceparent != null ? traceparent.toString() : null);
+
+        return new Scope(previous);
+    }
+
+    private static void putIfPresent(String key, String value) {
+        if (value != null && !value.isBlank()) {
+            MDC.put(key, value);
+        } else {
+            MDC.remove(key);
+        }
+    }
+
+    /**
+     * AutoCloseable handle that restores previous SLF4J MDC state.
+     */
+    public static final class Scope implements AutoCloseable {
+
+        private final Map<String, String> previousValues;
+
+        private Scope(Map<String, String> previousValues) {
+            this.previousValues = previousValues;
+        }
+
+        @Override
+        public void close() {
+            for (Map.Entry<String, String> entry : previousValues.entrySet()) {
+                if (entry.getValue() == null) {
+                    MDC.remove(entry.getKey());
+                } else {
+                    MDC.put(entry.getKey(), entry.getValue());
+                }
+            }
+        }
+    }
+}

@@ -29,6 +29,11 @@
 		<spring-boot-starter.version>4.1.1</spring-boot-starter.version>
 		<lombok.version>1.18.46</lombok.version>
 		<fasterxml.uuid.version>5.2.0</fasterxml.uuid.version>
+		<cloudevents.version>5.1.0</cloudevents.version>
+		<protobuf.version>4.30.2</protobuf.version>
+		<protobuf-maven-plugin.version>5.1.7</protobuf-maven-plugin.version>
+		<jnats.version>2.27.0</jnats.version>
+		<testcontainers.version>1.20.6</testcontainers.version>
 	</properties>
 
 	<parent>
@@ -42,9 +47,9 @@
 		<module>application</module>
 		<module>cvp-security</module>
 		<module>cvp-common</module>
-		<module>cvp-common</module>
-        <module>cvp-eventbus</module>
-    </modules>
+		<module>cvp-proto</module>
+		<module>cvp-eventbus</module>
+	</modules>
 
 	<dependencyManagement>
 		<dependencies>
@@ -59,12 +64,22 @@
 			<dependency>
 				<groupId>com.convpack</groupId>
 				<artifactId>cvp-common</artifactId>
-				<version>1.0.0</version>
+				<version>${project.version}</version>
 			</dependency>
 			<dependency>
 				<groupId>com.convpack</groupId>
 				<artifactId>cvp-security</artifactId>
-				<version>1.0.0</version>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>com.convpack</groupId>
+				<artifactId>cvp-proto</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>com.convpack</groupId>
+				<artifactId>cvp-eventbus</artifactId>
+				<version>${project.version}</version>
 			</dependency>
 
 			<dependency>
@@ -81,6 +96,46 @@
 				<groupId>com.fasterxml.uuid</groupId>
 				<artifactId>java-uuid-generator</artifactId>
 				<version>${fasterxml.uuid.version}</version>
+			</dependency>
+
+			<dependency>
+				<groupId>io.cloudevents</groupId>
+				<artifactId>cloudevents-api</artifactId>
+				<version>${cloudevents.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>io.cloudevents</groupId>
+				<artifactId>cloudevents-core</artifactId>
+				<version>${cloudevents.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>io.cloudevents</groupId>
+				<artifactId>cloudevents-json-jackson3</artifactId>
+				<version>${cloudevents.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>io.cloudevents</groupId>
+				<artifactId>cloudevents-protobuf</artifactId>
+				<version>${cloudevents.version}</version>
+			</dependency>
+
+			<dependency>
+				<groupId>com.google.protobuf</groupId>
+				<artifactId>protobuf-java</artifactId>
+				<version>${protobuf.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>io.nats</groupId>
+				<artifactId>jnats</artifactId>
+				<version>${jnats.version}</version>
+			</dependency>
+
+			<dependency>
+				<groupId>org.testcontainers</groupId>
+				<artifactId>testcontainers-bom</artifactId>
+				<version>${testcontainers.version}</version>
+				<type>pom</type>
+				<scope>import</scope>
 			</dependency>
 		</dependencies>
 	</dependencyManagement>

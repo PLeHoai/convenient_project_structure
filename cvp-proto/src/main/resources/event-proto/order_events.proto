@@ -1,0 +1,30 @@
+syntax = "proto3";
+
+package convpack.events.v1;
+
+option java_multiple_files = true;
+option java_package = "com.convpack.proto.event";
+option java_outer_classname = "OrderEventsProto";
+
+// Sample domain event published when a new order is created.
+message OrderCreatedEvent {
+  string order_id = 1;
+  string customer_id = 2;
+  int64 total_amount_cents = 3;
+  string currency = 4;
+  repeated OrderItem items = 5;
+  int64 created_at_epoch_millis = 6;
+}
+
+message OrderItem {
+  string sku = 1;
+  int32 quantity = 2;
+  int64 unit_price_cents = 3;
+}
+
+// Sample domain event published when an order is cancelled.
+message OrderCancelledEvent {
+  string order_id = 1;
+  string reason = 2;
+  int64 cancelled_at_epoch_millis = 3;
+}

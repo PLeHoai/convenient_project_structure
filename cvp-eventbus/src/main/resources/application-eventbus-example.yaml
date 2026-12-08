@@ -1,0 +1,20 @@
+# Example Spring Boot configuration for consuming cvp-eventbus + cvp-proto
+cvp:
+  eventbus:
+    enabled: true
+    default-broker: NATS # NATS or CONSOLE
+    cloudevents:
+      source: urn:convpack:order-service
+      content-mode: BINARY # BINARY (default) or STRUCTURED
+    nats:
+      enabled: true
+      servers:
+        - nats://localhost:4222
+      connection-name: order-service-eventbus
+      connection-timeout: 10s
+      reconnect-wait: 2s
+      max-reconnects: -1
+      default-stream-storage-type: File # File or Memory
+      shutdown-drain-timeout: 15s
+    console:
+      enabled: true

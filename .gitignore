@@ -36,3 +36,7 @@ build/
 envs/**
 !example.env
 !envs/examle.env
+
+### Preview Explorer (Node.js) ###
+node_modules/
+
