@@ -49,6 +49,7 @@
 		<module>cvp-common</module>
 		<module>cvp-proto</module>
 		<module>cvp-eventbus</module>
+		<module>cvp-eventbus-v2</module>
 	</modules>
 
 	<dependencyManagement>
@@ -79,6 +80,11 @@
 			<dependency>
 				<groupId>com.convpack</groupId>
 				<artifactId>cvp-eventbus</artifactId>
+				<version>${project.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>com.convpack</groupId>
+				<artifactId>cvp-eventbus-v2</artifactId>
 				<version>${project.version}</version>
 			</dependency>
 

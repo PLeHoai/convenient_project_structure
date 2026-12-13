@@ -1,0 +1,28 @@
+# Example Spring Boot configuration for cvp-eventbus-v2 (NATS.io + CloudEvents v1.0 + Two-Phase Idempotency)
+cvp:
+  eventbus:
+    enabled: true
+    cloudevents:
+      source: urn:convpack:order-service
+      content-mode: BINARY # BINARY (default) or STRUCTURED
+    idempotency:
+      type: IN_MEMORY # IN_MEMORY (default), NATS_KV, or REDIS (automatically overridden by any CvpEventBusIdempotencyCustomStore bean)
+      default-ttl: 24h
+      nats-kv-bucket: cvp_eventbus_idempotency
+      redis-key-prefix: "cvp:eventbus:idem:"
+    nats:
+      enabled: true
+      servers:
+        - nats://localhost:4222
+      connection-name: order-service-eventbus-v2
+      connection-timeout: 10s
+      reconnect-wait: 2s
+      max-reconnects: -1
+      default-stream-storage-type: File # File or Memory
+      ack-wait: 30s
+      nak-delay: 2s
+      fetch-timeout: 500ms
+      batch-window: 50ms
+      heartbeat-interval: 10s
+      consumer-regen-backoff: 500ms
+      shutdown-drain-timeout: 15s

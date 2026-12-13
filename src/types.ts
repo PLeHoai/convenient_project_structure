@@ -1,3 +1,5 @@
+export type EventBusVersion = 'v2' | 'v1';
+
 export interface WorkspaceFileItem {
   path: string;
   module: string;
@@ -35,7 +37,60 @@ export interface WorkspaceSummaryResponse {
   files: WorkspaceFileItem[];
 }
 
-export type ActiveView = 'overview' | 'customizer' | 'wire' | 'yaml';
+export interface SequenceDiagramLayer {
+  layer: string;
+  classes: string;
+  responsibility: string;
+}
+
+export interface SequenceDiagramDoc {
+  id: string;
+  number: string;
+  title: string;
+  summary: string;
+  mermaid: string;
+  layers: SequenceDiagramLayer[];
+  sourcePath: string;
+}
+
+export interface DataStrategyTable {
+  title: string;
+  headers: string[];
+  rows: string[][];
+}
+
+export interface ArchitectureDecisionRecord {
+  id: string;
+  title: string;
+  category: string;
+  status: string;
+  chosenApproach: string;
+  why: string;
+  alternativesConsidered: string;
+}
+
+export interface ArchitectureDocResponse {
+  version: EventBusVersion;
+  title: string;
+  summary: string;
+  mermaid: string;
+  layers: SequenceDiagramLayer[];
+  dataStrategyTables: DataStrategyTable[];
+  decisions: ArchitectureDecisionRecord[];
+  sourcePath: string;
+  rawMarkdown: string;
+}
+
+export type ActiveView =
+  | 'overview'
+  | 'architecture'
+  | 'sequences'
+  | 'customizer'
+  | 'wire'
+  | 'yaml';
+
 export type BrokerType = 'NATS' | 'KAFKA' | 'CONSOLE';
 export type ContentModeType = 'BINARY' | 'STRUCTURED';
 export type SerializerChoice = 'PROTOBUF' | 'JSON';
+export type WireModeChoice = 'BINARY' | 'STRUCTURED' | 'RAW';
+export type IdempotencyStoreChoice = 'IN_MEMORY' | 'NATS_KV' | 'REDIS';

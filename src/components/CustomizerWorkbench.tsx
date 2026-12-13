@@ -1,445 +1,724 @@
 import { useMemo, useState } from 'react';
-import { Check, Copy } from 'lucide-react';
-import type { BrokerType } from '../types';
+import { AlertTriangle, Check, CheckCircle2, Copy, XCircle } from 'lucide-react';
+import {
+  DEFAULT_HANDLER_STATE,
+  DEFAULT_STREAM_STATE,
+  generateV2HandlerCode,
+  generateV2StreamInitializerCode,
+  validateHandlerConfig,
+  validateStreamInitializerConfig,
+  type V2HandlerWorkbenchState,
+  type V2StreamInitializerState,
+} from '../lib/v2Codegen';
 
-const NATS_TOKEN_RE = /^[A-Za-z0-9_\-*>$]+$/;
-const KAFKA_TOPIC_RE = /^[A-Za-z0-9._-]+$/;
-
-interface ValidationResult {
-  valid: boolean;
-  resolvedDestination: string;
-  resolvedDlq: string | null;
-  errors: string[];
-}
-
-function validateAndResolve(
-  broker: BrokerType,
-  subject: string,
-  dlqSubject: string,
-  durable: boolean,
-  streamName: string,
-  durableName: string,
-  groupId: string,
-  concurrency: number
-): ValidationResult {
-  const errors: string[] = [];
-  const trimmed = subject.trim();
-  if (!trimmed) {
-    errors.push('CvpEventBusSubject canonicalName must not be blank.');
-  }
-
-  const segments = trimmed ? trimmed.split('.').map((s) => s.trim()) : [];
-  let resolvedDestination = segments.join('.');
-
-  if (broker === 'NATS') {
-    segments.forEach((seg, idx) => {
-      if (!seg) {
-        errors.push('NATS subject contains an empty token.');
-      } else if (!NATS_TOKEN_RE.test(seg)) {
-        errors.push(`Invalid NATS subject token "${seg}".`);
-      } else if (seg === '>' && idx !== segments.length - 1) {
-        errors.push('NATS ">" wildcard must be the final token.');
-      }
-    });
-    if (durable && !streamName.trim()) {
-      errors.push('streamName is required when durable=true for NATS JetStream.');
-    }
-    if (durable && !durableName.trim()) {
-      errors.push('durableName is required when durable=true for NATS JetStream.');
-    }
-  } else if (broker === 'KAFKA') {
-    if (resolvedDestination.length > 249) {
-      errors.push('Kafka topic exceeds 249 characters.');
-    }
-    if (resolvedDestination === '.' || resolvedDestination === '..') {
-      errors.push('Kafka topic cannot be "." or "..".');
-    }
-    if (resolvedDestination && !KAFKA_TOPIC_RE.test(resolvedDestination)) {
-      errors.push('Kafka topic contains unsupported characters (NATS wildcards * or > are not valid Kafka topics).');
-    }
-    if (durable && !groupId.trim()) {
-      errors.push('groupId is required when durable=true for Kafka consumers.');
-    }
-  }
-
-  let resolvedDlq: string | null = null;
-  const trimmedDlq = dlqSubject.trim();
-  if (trimmedDlq) {
-    const dlqSegments = trimmedDlq.split('.').map((s) => s.trim());
-    resolvedDlq = dlqSegments.join('.');
-    if (broker === 'NATS') {
-      for (const tok of dlqSegments) {
-        if (tok === '*' || tok === '>') {
-          errors.push(`DLQ publish destination cannot contain NATS wildcard "${tok}".`);
-        }
-      }
-    } else if (broker === 'KAFKA' && !KAFKA_TOPIC_RE.test(resolvedDlq)) {
-      errors.push('DLQ Kafka topic contains unsupported characters.');
-    }
-  }
-
-  if (concurrency < 1) {
-    errors.push('concurrency must be >= 1.');
-  }
-
-  return {
-    valid: errors.length === 0,
-    resolvedDestination,
-    resolvedDlq,
-    errors,
-  };
-}
+type WorkbenchTab = 'handler' | 'stream';
 
 export function CustomizerWorkbench() {
-  const [broker, setBroker] = useState<BrokerType>('NATS');
-  const [subject, setSubject] = useState<string>('cvp.orders.created');
-  const [dlqSubject, setDlqSubject] = useState<string>('cvp.orders.dlq');
-  const [durable, setDurable] = useState<boolean>(true);
-  const [streamName, setStreamName] = useState<string>('CVP_ORDERS');
-  const [durableName, setDurableName] = useState<string>('order-created-worker');
-  const [queueGroup, setQueueGroup] = useState<string>('order-workers');
-  const [groupId, setGroupId] = useState<string>('orders-consumer-group');
-  const [concurrency, setConcurrency] = useState<number>(4);
-  const [maxDeliver, setMaxDeliver] = useState<number>(5);
-  const [ackWaitSeconds, setAckWaitSeconds] = useState<number>(30);
+  const [activeTab, setActiveTab] = useState<WorkbenchTab>('handler');
+  const [handlerState, setHandlerState] = useState<V2HandlerWorkbenchState>(DEFAULT_HANDLER_STATE);
+  const [streamState, setStreamState] = useState<V2StreamInitializerState>(DEFAULT_STREAM_STATE);
   const [copied, setCopied] = useState<boolean>(false);
 
-  const validation = useMemo(
+  const notices = useMemo(
     () =>
-      validateAndResolve(
-        broker,
-        subject,
-        dlqSubject,
-        durable,
-        streamName,
-        durableName,
-        groupId,
-        concurrency
-      ),
-    [broker, subject, dlqSubject, durable, streamName, durableName, groupId, concurrency]
+      activeTab === 'handler'
+        ? validateHandlerConfig(handlerState)
+        : validateStreamInitializerConfig(streamState),
+    [activeTab, handlerState, streamState]
   );
 
-  const generatedJava = useMemo(() => {
-    const handlerIface = durable
-      ? 'DurableTypedCvpEventHandler<OrderCreatedEvent>'
-      : 'TypedCvpEventHandler<OrderCreatedEvent>';
-    const handleSig = durable
-      ? 'public void handle(CloudEvent event, OrderCreatedEvent payload, AckContext ack)'
-      : 'public void handle(CloudEvent event, OrderCreatedEvent payload)';
-    const handleBody = durable
-      ? '        // Process cvp-proto OrderCreatedEvent; auto-acks on return or call ack.ack()\n        ack.ack();'
-      : '        // Fire-and-forget processing of cvp-proto OrderCreatedEvent';
-
-    let customizerBlock: string;
-    if (broker === 'NATS') {
-      const lines = [
-        '        return NatsHandlerConfigCustomizer.builder()',
-        '                .subject(getSubject())',
-        dlqSubject.trim() ? `                .dlqSubject(CvpEventBusSubject.of("${dlqSubject.trim()}"))` : null,
-        `                .durable(${durable})`,
-        durable ? `                .streamName("${streamName.trim()}")` : null,
-        durable ? `                .durableName("${durableName.trim()}")` : null,
-        durable ? `                .maxDeliver(${maxDeliver})` : null,
-        durable ? `                .ackWait(Duration.ofSeconds(${ackWaitSeconds}))` : null,
-        !durable && queueGroup.trim() ? `                .queueGroup("${queueGroup.trim()}")` : null,
-        `                .concurrency(${concurrency})`,
-        '                .build();',
-      ].filter(Boolean);
-      customizerBlock = lines.join('\n');
-    } else if (broker === 'KAFKA') {
-      const lines = [
-        '        return KafkaHandlerConfigCustomizer.builder()',
-        '                .subject(getSubject())',
-        dlqSubject.trim() ? `                .dlqSubject(CvpEventBusSubject.of("${dlqSubject.trim()}"))` : null,
-        `                .durable(${durable})`,
-        durable ? `                .groupId("${groupId.trim()}")` : null,
-        `                .concurrency(${concurrency})`,
-        '                .build();',
-      ].filter(Boolean);
-      customizerBlock = lines.join('\n');
-    } else {
-      const lines = [
-        '        return ConsoleHandlerConfigCustomizer.builder()',
-        '                .subject(getSubject())',
-        dlqSubject.trim() ? `                .dlqSubject(CvpEventBusSubject.of("${dlqSubject.trim()}"))` : null,
-        `                .durable(${durable})`,
-        `                .concurrency(${concurrency})`,
-        '                .build();',
-      ].filter(Boolean);
-      customizerBlock = lines.join('\n');
-    }
-
-    const customizerType =
-      broker === 'NATS'
-        ? 'NatsHandlerConfig'
-        : broker === 'KAFKA'
-          ? 'KafkaHandlerConfig'
-          : 'ConsoleHandlerConfig';
-
-    return `@Component
-public class OrderCreatedHandler implements ${handlerIface} {
-
-    private static final CvpEventBusSubject SUBJECT =
-            CvpEventBusSubject.of("${subject.trim()}");
-
-    @Override
-    public Class<OrderCreatedEvent> payloadType() {
-        return OrderCreatedEvent.class;
-    }
-
-    @Override
-    ${handleSig} {
-${handleBody}
-    }
-
-    @Override
-    public CvpEventHandlerDefinition.HandlerType getHandlerType() {
-        return CvpEventHandlerDefinition.HandlerType.${broker};
-    }
-
-    @Override
-    public CvpEventBusSubject getSubject() {
-        return SUBJECT;
-    }
-
-    @Override
-    public CvpHandlerConfigCustomizer<${customizerType}> getConfigCustomizer() {
-${customizerBlock}
-    }
-}`;
-  }, [broker, subject, dlqSubject, durable, streamName, durableName, queueGroup, groupId, concurrency, maxDeliver, ackWaitSeconds]);
+  const generatedCode = useMemo(
+    () =>
+      activeTab === 'handler'
+        ? generateV2HandlerCode(handlerState)
+        : generateV2StreamInitializerCode(streamState),
+    [activeTab, handlerState, streamState]
+  );
 
   const handleCopy = async () => {
-    await navigator.clipboard.writeText(generatedJava);
+    await navigator.clipboard.writeText(generatedCode);
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1800);
   };
 
+  const fileHeaderName =
+    activeTab === 'handler'
+      ? `${handlerState.className.trim() || 'CustomEventHandler'}.java`
+      : `${streamState.className.trim() || 'OrdersDurableStreamInitializer'}.java`;
+
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-lg font-semibold text-slate-900">
-          HandlerConfigCustomizer Workbench
-        </h2>
-        <p className="text-sm text-slate-600">
-          Test <code className="text-xs text-slate-800">CvpEventBusSubject</code> translation and Lombok <code className="text-xs text-slate-800">@Builder</code> constraints across NATS, Kafka, and Console customizers.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h2 className="text-lg font-semibold text-slate-900">
+            v2 Customizer &amp; Stream Initializer Builder
+          </h2>
+          <p className="text-sm text-slate-600">
+            Generate declarative Java 21 Spring beans using{' '}
+            <code className="text-xs text-slate-800">CvpNatsHandlerConfigCustomizer</code> and{' '}
+            <code className="text-xs text-slate-800">CvpEventBusDurableStreamInitializer</code>.
+          </p>
+        </div>
+
+        <div className="inline-flex items-center gap-1 rounded-lg bg-slate-100 p-1">
+          <button
+            type="button"
+            onClick={() => setActiveTab('handler')}
+            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+              activeTab === 'handler'
+                ? 'bg-white text-slate-900 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Handler &amp; Consumer Customizer
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('stream')}
+            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+              activeTab === 'stream'
+                ? 'bg-white text-slate-900 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Durable Stream Initializer
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Controls Panel */}
+        {/* Left Form Column */}
         <div className="lg:col-span-5 rounded-lg border border-slate-200 bg-white p-5 space-y-4">
-          <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1.5">Broker Adapter</label>
-            <div className="grid grid-cols-3 gap-1 rounded-lg bg-slate-100 p-1">
-              {(['NATS', 'KAFKA', 'CONSOLE'] as const).map((type) => (
-                <button
-                  key={type}
-                  type="button"
-                  onClick={() => setBroker(type)}
-                  className={`py-1.5 text-xs font-medium rounded-md transition-colors ${
-                    broker === type
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  {type}
-                </button>
-              ))}
-            </div>
-          </div>
+          {activeTab === 'handler' ? (
+            <>
+              <div>
+                <label htmlFor="h-class" className="block text-xs font-medium text-slate-700 mb-1">
+                  Handler Class Name
+                </label>
+                <input
+                  id="h-class"
+                  type="text"
+                  value={handlerState.className}
+                  onChange={(e) => setHandlerState((s) => ({ ...s, className: e.target.value }))}
+                  className="w-full rounded-md border border-slate-200 px-3 py-1.5 text-xs font-mono text-slate-900 focus:border-blue-600 focus:outline-none"
+                />
+              </div>
 
-          <div>
-            <label htmlFor="subject-input" className="block text-xs font-medium text-slate-700 mb-1">
-              CvpEventBusSubject (canonicalName)
-            </label>
-            <input
-              id="subject-input"
-              type="text"
-              value={subject}
-              onChange={(e) => setSubject(e.target.value)}
-              className="w-full rounded-md border border-slate-200 px-3 py-2 text-xs font-mono text-slate-900 focus:border-blue-600 focus:outline-none"
-            />
-          </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="h-prefix" className="block text-xs font-medium text-slate-700 mb-1">
+                    Subject Prefix
+                  </label>
+                  <input
+                    id="h-prefix"
+                    type="text"
+                    value={handlerState.prefixValue}
+                    onChange={(e) => setHandlerState((s) => ({ ...s, prefixValue: e.target.value }))}
+                    className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-mono text-slate-900 focus:border-blue-600 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="h-suffix" className="block text-xs font-medium text-slate-700 mb-1">
+                    Subject Suffix
+                  </label>
+                  <input
+                    id="h-suffix"
+                    type="text"
+                    value={handlerState.subjectSuffix}
+                    onChange={(e) => setHandlerState((s) => ({ ...s, subjectSuffix: e.target.value }))}
+                    className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-mono text-slate-900 focus:border-blue-600 focus:outline-none"
+                  />
+                </div>
+              </div>
 
-          <div>
-            <label htmlFor="dlq-input" className="block text-xs font-medium text-slate-700 mb-1">
-              Optional DLQ Subject
-            </label>
-            <input
-              id="dlq-input"
-              type="text"
-              value={dlqSubject}
-              onChange={(e) => setDlqSubject(e.target.value)}
-              placeholder="cvp.orders.dlq"
-              className="w-full rounded-md border border-slate-200 px-3 py-2 text-xs font-mono text-slate-900 focus:border-blue-600 focus:outline-none"
-            />
-          </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <span className="block text-xs font-medium text-slate-700 mb-1.5">Delivery Mode</span>
+                  <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
+                    {([true, false] as const).map((d) => (
+                      <button
+                        key={String(d)}
+                        type="button"
+                        onClick={() => setHandlerState((s) => ({ ...s, durable: d }))}
+                        className={`py-1 text-xs font-medium rounded-md transition-colors ${
+                          handlerState.durable === d
+                            ? 'bg-white text-slate-900 shadow-xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        {d ? 'Durable' : 'Core'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
-          <div className="flex items-center justify-between border-t border-slate-100 pt-3">
-            <div>
-              <span className="block text-xs font-medium text-slate-800">Durable Consumer</span>
-              <span className="text-[11px] text-slate-500">
-                {durable ? 'At-least-once with explicit AckContext' : 'Fire-and-forget at-most-once'}
-              </span>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={durable}
-              onClick={() => setDurable(!durable)}
-              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                durable ? 'bg-blue-600' : 'bg-slate-200'
-              }`}
-            >
-              <span
-                className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                  durable ? 'translate-x-6' : 'translate-x-1'
+                <div>
+                  <span className="block text-xs font-medium text-slate-700 mb-1.5">Payload Mode</span>
+                  <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
+                    {([true, false] as const).map((ce) => (
+                      <button
+                        key={String(ce)}
+                        type="button"
+                        onClick={() => setHandlerState((s) => ({ ...s, useCloudEvent: ce }))}
+                        className={`py-1 text-xs font-medium rounded-md transition-colors ${
+                          handlerState.useCloudEvent === ce
+                            ? 'bg-white text-slate-900 shadow-xs'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        {ce ? 'CloudEvent' : 'RawEvent'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label htmlFor="h-inst" className="block text-xs font-medium text-slate-700 mb-1">
+                    Instances
+                  </label>
+                  <input
+                    id="h-inst"
+                    type="number"
+                    min={1}
+                    value={handlerState.numberOfInstances}
+                    onChange={(e) =>
+                      setHandlerState((s) => ({ ...s, numberOfInstances: Number(e.target.value) }))
+                    }
+                    className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-mono tabular-nums text-slate-900 focus:border-blue-600 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="h-part" className="block text-xs font-medium text-slate-700 mb-1">
+                    Partitions
+                  </label>
+                  <input
+                    id="h-part"
+                    type="number"
+                    min={1}
+                    value={handlerState.numberOfPartitions}
+                    onChange={(e) =>
+                      setHandlerState((s) => ({ ...s, numberOfPartitions: Number(e.target.value) }))
+                    }
+                    className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-mono tabular-nums text-slate-900 focus:border-blue-600 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="h-batch" className="block text-xs font-medium text-slate-700 mb-1">
+                    Batch Size
+                  </label>
+                  <input
+                    id="h-batch"
+                    type="number"
+                    min={1}
+                    value={handlerState.batchSize}
+                    onChange={(e) =>
+                      setHandlerState((s) => ({ ...s, batchSize: Number(e.target.value) }))
+                    }
+                    className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-mono tabular-nums text-slate-900 focus:border-blue-600 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="h-delay" className="block text-xs font-medium text-slate-700 mb-1">
+                    Consume Delay (ms)
+                  </label>
+                  <input
+                    id="h-delay"
+                    type="number"
+                    min={0}
+                    value={handlerState.consumeDelayMs}
+                    onChange={(e) =>
+                      setHandlerState((s) => ({ ...s, consumeDelayMs: Number(e.target.value) }))
+                    }
+                    className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-mono tabular-nums text-slate-900 focus:border-blue-600 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="h-maxdel" className="block text-xs font-medium text-slate-700 mb-1">
+                    Max Deliver (DLQ)
+                  </label>
+                  <input
+                    id="h-maxdel"
+                    type="number"
+                    min={1}
+                    value={handlerState.maxDeliver}
+                    onChange={(e) =>
+                      setHandlerState((s) => ({ ...s, maxDeliver: Number(e.target.value) }))
+                    }
+                    className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-mono tabular-nums text-slate-900 focus:border-blue-600 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer pt-1">
+                <input
+                  type="checkbox"
+                  checked={handlerState.useIdempotencyStore}
+                  onChange={(e) =>
+                    setHandlerState((s) => ({ ...s, useIdempotencyStore: e.target.checked }))
+                  }
+                  className="rounded border-slate-300 text-blue-600 focus:ring-blue-600"
+                />
+                Enable two-phase idempotency store (&ldquo;0&rdquo; → &ldquo;1&rdquo;)
+              </label>
+
+              {handlerState.durable ? (
+                <div className="border-t border-slate-100 pt-4 space-y-3">
+                  <div className="text-xs font-semibold text-slate-900">
+                    CvpNatsHandlerConfigCustomizer (JetStream Pull)
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label htmlFor="h-stream" className="block text-xs font-medium text-slate-700 mb-1">
+                        Stream Name
+                      </label>
+                      <input
+                        id="h-stream"
+                        type="text"
+                        value={handlerState.streamName}
+                        onChange={(e) => setHandlerState((s) => ({ ...s, streamName: e.target.value }))}
+                        className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-mono text-slate-900 focus:border-blue-600 focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="h-durable" className="block text-xs font-medium text-slate-700 mb-1">
+                        Durable Name
+                      </label>
+                      <input
+                        id="h-durable"
+                        type="text"
+                        value={handlerState.durableName}
+                        onChange={(e) => setHandlerState((s) => ({ ...s, durableName: e.target.value }))}
+                        className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-mono text-slate-900 focus:border-blue-600 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label htmlFor="h-policy" className="block text-xs font-medium text-slate-700 mb-1">
+                        DeliverPolicy
+                      </label>
+                      <select
+                        id="h-policy"
+                        value={handlerState.deliverPolicy}
+                        onChange={(e) =>
+                          setHandlerState((s) => ({
+                            ...s,
+                            deliverPolicy: e.target.value as V2HandlerWorkbenchState['deliverPolicy'],
+                          }))
+                        }
+                        className="w-full rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-mono text-slate-900 focus:border-blue-600 focus:outline-none"
+                      >
+                        <option value="All">All</option>
+                        <option value="Last">Last</option>
+                        <option value="New">New</option>
+                        <option value="LastPerSubject">LastPerSubject</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label htmlFor="h-ackwait" className="block text-xs font-medium text-slate-700 mb-1">
+                        Ack Wait (s)
+                      </label>
+                      <input
+                        id="h-ackwait"
+                        type="number"
+                        min={1}
+                        value={handlerState.ackWaitSec}
+                        onChange={(e) =>
+                          setHandlerState((s) => ({ ...s, ackWaitSec: Number(e.target.value) }))
+                        }
+                        className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-mono tabular-nums text-slate-900 focus:border-blue-600 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-3">
+                    <div>
+                      <label htmlFor="h-hb" className="block text-xs font-medium text-slate-700 mb-1">
+                        Heartbeat (s)
+                      </label>
+                      <input
+                        id="h-hb"
+                        type="number"
+                        min={1}
+                        value={handlerState.heartbeatIntervalSec}
+                        onChange={(e) =>
+                          setHandlerState((s) => ({
+                            ...s,
+                            heartbeatIntervalSec: Number(e.target.value),
+                          }))
+                        }
+                        className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-mono tabular-nums text-slate-900 focus:border-blue-600 focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="h-nak" className="block text-xs font-medium text-slate-700 mb-1">
+                        NAK Delay (s)
+                      </label>
+                      <input
+                        id="h-nak"
+                        type="number"
+                        min={0}
+                        value={handlerState.nakDelaySec}
+                        onChange={(e) =>
+                          setHandlerState((s) => ({ ...s, nakDelaySec: Number(e.target.value) }))
+                        }
+                        className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-mono tabular-nums text-slate-900 focus:border-blue-600 focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="h-rep" className="block text-xs font-medium text-slate-700 mb-1">
+                        Replicas
+                      </label>
+                      <input
+                        id="h-rep"
+                        type="number"
+                        min={1}
+                        max={5}
+                        value={handlerState.numReplicas}
+                        onChange={(e) =>
+                          setHandlerState((s) => ({ ...s, numReplicas: Number(e.target.value) }))
+                        }
+                        className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-mono tabular-nums text-slate-900 focus:border-blue-600 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={handlerState.enableBackOff}
+                      onChange={(e) =>
+                        setHandlerState((s) => ({ ...s, enableBackOff: e.target.checked }))
+                      }
+                      className="rounded border-slate-300 text-blue-600 focus:ring-blue-600"
+                    />
+                    Include stepped redelivery backOff schedule (2s, 10s, 30s)
+                  </label>
+                </div>
+              ) : (
+                <div className="border-t border-slate-100 pt-4">
+                  <label htmlFor="h-qgroup" className="block text-xs font-medium text-slate-700 mb-1">
+                    Core NATS Queue Group Override
+                  </label>
+                  <input
+                    id="h-qgroup"
+                    type="text"
+                    value={handlerState.queueGroup}
+                    onChange={(e) => setHandlerState((s) => ({ ...s, queueGroup: e.target.value }))}
+                    className="w-full rounded-md border border-slate-200 px-3 py-1.5 text-xs font-mono text-slate-900 focus:border-blue-600 focus:outline-none"
+                  />
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              <div>
+                <label htmlFor="s-class" className="block text-xs font-medium text-slate-700 mb-1">
+                  Initializer Class Name
+                </label>
+                <input
+                  id="s-class"
+                  type="text"
+                  value={streamState.className}
+                  onChange={(e) => setStreamState((s) => ({ ...s, className: e.target.value }))}
+                  className="w-full rounded-md border border-slate-200 px-3 py-1.5 text-xs font-mono text-slate-900 focus:border-blue-600 focus:outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="s-name" className="block text-xs font-medium text-slate-700 mb-1">
+                    Stream Name
+                  </label>
+                  <input
+                    id="s-name"
+                    type="text"
+                    value={streamState.streamName}
+                    onChange={(e) => setStreamState((s) => ({ ...s, streamName: e.target.value }))}
+                    className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-mono text-slate-900 focus:border-blue-600 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="s-subj" className="block text-xs font-medium text-slate-700 mb-1">
+                    Subjects (comma-sep)
+                  </label>
+                  <input
+                    id="s-subj"
+                    type="text"
+                    value={streamState.subjectPatterns}
+                    onChange={(e) =>
+                      setStreamState((s) => ({ ...s, subjectPatterns: e.target.value }))
+                    }
+                    className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-mono text-slate-900 focus:border-blue-600 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="s-desc" className="block text-xs font-medium text-slate-700 mb-1">
+                  Description
+                </label>
+                <input
+                  id="s-desc"
+                  type="text"
+                  value={streamState.description}
+                  onChange={(e) => setStreamState((s) => ({ ...s, description: e.target.value }))}
+                  className="w-full rounded-md border border-slate-200 px-3 py-1.5 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label htmlFor="s-storage" className="block text-xs font-medium text-slate-700 mb-1">
+                    Storage
+                  </label>
+                  <select
+                    id="s-storage"
+                    value={streamState.storageType}
+                    onChange={(e) =>
+                      setStreamState((s) => ({
+                        ...s,
+                        storageType: e.target.value as 'File' | 'Memory',
+                      }))
+                    }
+                    className="w-full rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-mono text-slate-900 focus:border-blue-600 focus:outline-none"
+                  >
+                    <option value="File">File</option>
+                    <option value="Memory">Memory</option>
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="s-ret" className="block text-xs font-medium text-slate-700 mb-1">
+                    Retention
+                  </label>
+                  <select
+                    id="s-ret"
+                    value={streamState.retentionPolicy}
+                    onChange={(e) =>
+                      setStreamState((s) => ({
+                        ...s,
+                        retentionPolicy: e.target.value as 'Limits' | 'Interest' | 'WorkQueue',
+                      }))
+                    }
+                    className="w-full rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-mono text-slate-900 focus:border-blue-600 focus:outline-none"
+                  >
+                    <option value="Limits">Limits</option>
+                    <option value="Interest">Interest</option>
+                    <option value="WorkQueue">WorkQueue</option>
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="s-disc" className="block text-xs font-medium text-slate-700 mb-1">
+                    Discard
+                  </label>
+                  <select
+                    id="s-disc"
+                    value={streamState.discardPolicy}
+                    onChange={(e) =>
+                      setStreamState((s) => ({
+                        ...s,
+                        discardPolicy: e.target.value as 'Old' | 'New',
+                      }))
+                    }
+                    className="w-full rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-mono text-slate-900 focus:border-blue-600 focus:outline-none"
+                  >
+                    <option value="Old">Old</option>
+                    <option value="New">New</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label htmlFor="s-age" className="block text-xs font-medium text-slate-700 mb-1">
+                    Max Age (days)
+                  </label>
+                  <input
+                    id="s-age"
+                    type="number"
+                    min={1}
+                    value={streamState.maxAgeDays}
+                    onChange={(e) =>
+                      setStreamState((s) => ({ ...s, maxAgeDays: Number(e.target.value) }))
+                    }
+                    className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-mono tabular-nums text-slate-900 focus:border-blue-600 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="s-bytes" className="block text-xs font-medium text-slate-700 mb-1">
+                    Max Size (MB)
+                  </label>
+                  <input
+                    id="s-bytes"
+                    type="number"
+                    min={1}
+                    value={streamState.maxBytesMb}
+                    onChange={(e) =>
+                      setStreamState((s) => ({ ...s, maxBytesMb: Number(e.target.value) }))
+                    }
+                    className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-mono tabular-nums text-slate-900 focus:border-blue-600 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="s-rep" className="block text-xs font-medium text-slate-700 mb-1">
+                    Replicas
+                  </label>
+                  <input
+                    id="s-rep"
+                    type="number"
+                    min={1}
+                    max={5}
+                    value={streamState.replicas}
+                    onChange={(e) =>
+                      setStreamState((s) => ({ ...s, replicas: Number(e.target.value) }))
+                    }
+                    className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-mono tabular-nums text-slate-900 focus:border-blue-600 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="s-comp" className="block text-xs font-medium text-slate-700 mb-1">
+                    Compression
+                  </label>
+                  <select
+                    id="s-comp"
+                    value={streamState.compressionOption}
+                    onChange={(e) =>
+                      setStreamState((s) => ({
+                        ...s,
+                        compressionOption: e.target.value as 'None' | 'S2',
+                      }))
+                    }
+                    className="w-full rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-mono text-slate-900 focus:border-blue-600 focus:outline-none"
+                  >
+                    <option value="S2">S2</option>
+                    <option value="None">None</option>
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="s-dup" className="block text-xs font-medium text-slate-700 mb-1">
+                    Dup Window (s)
+                  </label>
+                  <input
+                    id="s-dup"
+                    type="number"
+                    min={1}
+                    value={streamState.duplicateWindowSec}
+                    onChange={(e) =>
+                      setStreamState((s) => ({
+                        ...s,
+                        duplicateWindowSec: Number(e.target.value),
+                      }))
+                    }
+                    className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-mono tabular-nums text-slate-900 focus:border-blue-600 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 pt-1 text-xs text-slate-700">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={streamState.autoUpdate}
+                    onChange={(e) =>
+                      setStreamState((s) => ({ ...s, autoUpdate: e.target.checked }))
+                    }
+                    className="rounded border-slate-300 text-blue-600"
+                  />
+                  autoUpdate()
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={streamState.allowDirect}
+                    onChange={(e) =>
+                      setStreamState((s) => ({ ...s, allowDirect: e.target.checked }))
+                    }
+                    className="rounded border-slate-300 text-blue-600"
+                  />
+                  allowDirect
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={streamState.discardNewPerSubject}
+                    onChange={(e) =>
+                      setStreamState((s) => ({ ...s, discardNewPerSubject: e.target.checked }))
+                    }
+                    className="rounded border-slate-300 text-blue-600"
+                  />
+                  discardNewPerSubject
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={streamState.denyDelete}
+                    onChange={(e) =>
+                      setStreamState((s) => ({ ...s, denyDelete: e.target.checked }))
+                    }
+                    className="rounded border-slate-300 text-blue-600"
+                  />
+                  denyDelete
+                </label>
+              </div>
+            </>
+          )}
+
+          {/* Live Validation Summary */}
+          <div className="border-t border-slate-100 pt-3 space-y-2">
+            {notices.map((n, idx) => (
+              <div
+                key={idx}
+                className={`flex items-start gap-2 rounded-md border px-3 py-2 text-xs ${
+                  n.level === 'error'
+                    ? 'border-red-200 bg-red-50 text-red-700'
+                    : n.level === 'warning'
+                    ? 'border-amber-200 bg-amber-50 text-amber-800'
+                    : 'border-emerald-200 bg-emerald-50 text-emerald-800'
                 }`}
-              />
-            </button>
-          </div>
-
-          {broker === 'NATS' && durable && (
-            <div className="grid grid-cols-2 gap-3 pt-1">
-              <div>
-                <label htmlFor="stream-input" className="block text-xs font-medium text-slate-700 mb-1">
-                  Stream Name
-                </label>
-                <input
-                  id="stream-input"
-                  type="text"
-                  value={streamName}
-                  onChange={(e) => setStreamName(e.target.value)}
-                  className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-mono text-slate-900 focus:border-blue-600 focus:outline-none"
-                />
+              >
+                {n.level === 'error' ? (
+                  <XCircle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                ) : n.level === 'warning' ? (
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                ) : (
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                )}
+                <span>{n.message}</span>
               </div>
-              <div>
-                <label htmlFor="durable-input" className="block text-xs font-medium text-slate-700 mb-1">
-                  Durable Name
-                </label>
-                <input
-                  id="durable-input"
-                  type="text"
-                  value={durableName}
-                  onChange={(e) => setDurableName(e.target.value)}
-                  className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-mono text-slate-900 focus:border-blue-600 focus:outline-none"
-                />
-              </div>
-              <div>
-                <label htmlFor="max-deliver" className="block text-xs font-medium text-slate-700 mb-1">
-                  Max Deliver
-                </label>
-                <input
-                  id="max-deliver"
-                  type="number"
-                  min={1}
-                  value={maxDeliver}
-                  onChange={(e) => setMaxDeliver(Number(e.target.value))}
-                  className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-mono tabular-nums text-slate-900 focus:border-blue-600 focus:outline-none"
-                />
-              </div>
-              <div>
-                <label htmlFor="ack-wait" className="block text-xs font-medium text-slate-700 mb-1">
-                  Ack Wait (s)
-                </label>
-                <input
-                  id="ack-wait"
-                  type="number"
-                  min={1}
-                  value={ackWaitSeconds}
-                  onChange={(e) => setAckWaitSeconds(Number(e.target.value))}
-                  className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-mono tabular-nums text-slate-900 focus:border-blue-600 focus:outline-none"
-                />
-              </div>
-            </div>
-          )}
-
-          {broker === 'NATS' && !durable && (
-            <div>
-              <label htmlFor="queue-group" className="block text-xs font-medium text-slate-700 mb-1">
-                NATS Core Queue Group
-              </label>
-              <input
-                id="queue-group"
-                type="text"
-                value={queueGroup}
-                onChange={(e) => setQueueGroup(e.target.value)}
-                className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-mono text-slate-900 focus:border-blue-600 focus:outline-none"
-              />
-            </div>
-          )}
-
-          {broker === 'KAFKA' && durable && (
-            <div>
-              <label htmlFor="group-id" className="block text-xs font-medium text-slate-700 mb-1">
-                Kafka Consumer Group ID
-              </label>
-              <input
-                id="group-id"
-                type="text"
-                value={groupId}
-                onChange={(e) => setGroupId(e.target.value)}
-                className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-mono text-slate-900 focus:border-blue-600 focus:outline-none"
-              />
-            </div>
-          )}
-
-          <div>
-            <label htmlFor="concurrency-input" className="block text-xs font-medium text-slate-700 mb-1">
-              Worker Concurrency (Virtual Threads)
-            </label>
-            <input
-              id="concurrency-input"
-              type="number"
-              min={1}
-              max={64}
-              value={concurrency}
-              onChange={(e) => setConcurrency(Number(e.target.value))}
-              className="w-full rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-mono tabular-nums text-slate-900 focus:border-blue-600 focus:outline-none"
-            />
-          </div>
-
-          {/* Validation Summary */}
-          <div className="border-t border-slate-100 pt-3 text-xs space-y-1.5">
-            <div className="flex items-center justify-between">
-              <span className="text-slate-500">Resolved Destination</span>
-              <span className="font-mono font-medium text-slate-900">{validation.resolvedDestination || '—'}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-slate-500">apply() Validation</span>
-              <span className={validation.valid ? 'font-medium text-emerald-700' : 'font-medium text-red-600'}>
-                {validation.valid ? 'Valid' : `${validation.errors.length} error(s)`}
-              </span>
-            </div>
-            {validation.errors.length > 0 && (
-              <ul className="mt-2 space-y-1 text-red-600 list-disc pl-4">
-                {validation.errors.map((err) => (
-                  <li key={err}>{err}</li>
-                ))}
-              </ul>
-            )}
+            ))}
           </div>
         </div>
 
-        {/* Generated Java Code Panel */}
+        {/* Right Code Output Column */}
         <div className="lg:col-span-7 rounded-lg border border-slate-200 bg-white overflow-hidden">
           <div className="flex items-center justify-between gap-4 border-b border-slate-200 bg-slate-50 px-4 py-2.5">
-            <span className="text-xs font-mono text-slate-700">
-              OrderCreatedHandler.java · {broker} customizer
-            </span>
+            <span className="text-xs font-mono text-slate-700 truncate">{fileHeaderName}</span>
             <button
               type="button"
               onClick={handleCopy}
               className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 transition-colors whitespace-nowrap"
             >
-              {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+              {copied ? (
+                <Check className="h-3.5 w-3.5 text-emerald-600" />
+              ) : (
+                <Copy className="h-3.5 w-3.5" />
+              )}
               {copied ? 'Copied' : 'Copy Java'}
             </button>
           </div>
           <div className="p-4 overflow-x-auto">
             <pre className="text-xs leading-relaxed font-mono text-slate-800 whitespace-pre">
-              {generatedJava}
+              {generatedCode}
             </pre>
           </div>
         </div>

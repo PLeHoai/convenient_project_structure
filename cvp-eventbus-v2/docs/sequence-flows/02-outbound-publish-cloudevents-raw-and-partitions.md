@@ -1,0 +1,55 @@
+# 02. Outbound Publish: CloudEvents, RawEvent & Partition Routing
+
+End-to-end outbound publishing through `CvpEventPublisher` and `NatsEventPublisher`: resolving strongly typed `CvpEventBusSubject` destinations (including deterministic partition hashing to `<subject>.partition.<index>`), serializing Protobuf payloads generated from root `./proto/` or Jackson 3 JSON payloads, encoding CloudEvents v1.0 Binary/Structured or RawEvent wire frames, and publishing to Core NATS or JetStream.
+
+## Sequence Diagram
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant SVC as Domain Service
+    participant SUB as CvpEventBusSubjects
+    participant PUB as NatsEventPublisher
+    participant FAC as CloudEventFactory
+    participant SER as CompositeEventSerializer
+    participant CODEC as NatsCloudEventCodec
+    participant NATS as NATS Core / JetStream
+
+    SVC->>SUB: buildFrom(OrderPrefix, OrderSubject)
+    opt Partitioned destination (P > 1)
+        SVC->>SUB: resolvePartitionForKey(subject, orderId, partitions)
+        SUB-->>SVC: CvpEventBusSubject ("cvp.orders.created.partition.2")
+    end
+
+    alt CloudEvents v1.0 Publish (Typed Payload)
+        SVC->>PUB: publishDurable(subject, eventType, protoOrderEvent)
+        PUB->>FAC: create(eventType, protoOrderEvent, extensions)
+        FAC->>SER: serializeData(protoOrderEvent)
+        Note right of SER: ProtobufEventSerializer uses cvp-proto<br/>generated from root ./proto/ (application/protobuf)
+        SER-->>FAC: CloudEventData + dataschema URN
+        FAC-->>PUB: CloudEvent (specversion=1.0, id, source, time)
+        PUB->>CODEC: encode(natsSubject, cloudEvent, ContentMode)
+        CODEC-->>PUB: NatsMessage (ce-* headers + Nats-Msg-Id + bytes)
+    else RawEvent Publish (Zero CloudEvents Overhead)
+        SVC->>PUB: publishRawDurable(subject, RawEvent(eventId, bytes))
+        PUB->>CODEC: encodeRaw(natsSubject, rawEvent)
+        CODEC-->>PUB: NatsMessage (cvp-event-id + Nats-Msg-Id + raw bytes)
+    end
+
+    alt Durable Publish (JetStream)
+        PUB->>NATS: jetStream.publish(natsMessage)
+        NATS-->>PUB: PublishAck (stream, seq, duplicate)
+        PUB-->>SVC: PublishResult(eventId, subject, stream, seq)
+    else Fire-and-Forget Publish (Core NATS)
+        PUB->>NATS: connection.publish(natsMessage)
+        PUB-->>SVC: PublishResult(eventId, subject, null, -1)
+    end
+```
+
+## Participating Layers & Classes
+
+| Layer | Java Classes | Key Responsibility |
+| --- | --- | --- |
+| Typed Subject Registry | `CvpEventBusSubject`, `CvpEventBusSubjectPrefix`, `CvpEventBusSubjects`, `NatsSubjectMapper` | Enforces structured subject tokens, forbids publish wildcards, and computes deterministic `<subject>.partition.<index>` destinations. |
+| Event Factory & Codecs | `CloudEventFactory`, `CompositeEventSerializer`, `ProtobufEventSerializer`, `JsonEventSerializer` | Auto-populates CloudEvents v1.0 attributes (`id`, `source`, `time`) and serializes root `./proto/` Protobuf messages or Jackson 3 JSON records. |
+| Wire Transport | `NatsCloudEventCodec`, `NatsEventPublisher`, `PublishResult` | Encodes Binary (`ce-*` headers) or Structured (`application/cloudevents+*`) CloudEvents and `RawEvent` frames, stamping `Nats-Msg-Id` for JetStream deduplication. |

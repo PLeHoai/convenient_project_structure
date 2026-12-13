@@ -2,41 +2,38 @@ import express from 'express';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createServer as createViteServer } from 'vite';
+import {
+  parseArchitectureMarkdown,
+  parseProtoFile,
+  parseSequenceMarkdown,
+} from './src/lib/docParsers.ts';
+import type {
+  EventBusVersion,
+  ModuleSummary,
+  ParsedProtoMessage,
+  SequenceDiagramDoc,
+  WorkspaceFileItem,
+} from './src/types.ts';
 
 const PORT = 3000;
 const WORKSPACE_ROOT = process.cwd();
-const ALLOWED_MODULES = ['cvp-proto', 'cvp-eventbus', 'cvp-common', 'cvp-security', 'application'] as const;
-const ALLOWED_EXTENSIONS = new Set(['.java', '.proto', '.xml', '.yaml', '.yml', '.imports']);
+const ALLOWED_MODULES = [
+  'cvp-eventbus-v2',
+  'proto',
+  'cvp-proto',
+  'cvp-eventbus',
+  'cvp-common',
+  'cvp-security',
+  'application',
+] as const;
+const ALLOWED_EXTENSIONS = new Set(['.java', '.proto', '.xml', '.yaml', '.yml', '.imports', '.md']);
 
-interface WorkspaceFileItem {
-  path: string;
-  module: string;
-  name: string;
-  category: 'proto' | 'java-main' | 'java-test' | 'config';
-  sizeBytes: number;
+function resolveVersion(raw: unknown): EventBusVersion {
+  return raw === 'v1' ? 'v1' : 'v2';
 }
 
-interface ParsedProtoField {
-  repeated: boolean;
-  type: string;
-  name: string;
-  number: number;
-}
-
-interface ParsedProtoMessage {
-  name: string;
-  fullName: string;
-  javaPackage: string;
-  sourceFile: string;
-  fields: ParsedProtoField[];
-}
-
-interface ModuleSummary {
-  name: string;
-  mainJavaCount: number;
-  testJavaCount: number;
-  protoCount: number;
-  configCount: number;
+function moduleForVersion(version: EventBusVersion): string {
+  return version === 'v1' ? 'cvp-eventbus' : 'cvp-eventbus-v2';
 }
 
 async function collectFiles(dir: string, moduleName: string, acc: WorkspaceFileItem[]): Promise<void> {
@@ -76,41 +73,6 @@ async function collectFiles(dir: string, moduleName: string, acc: WorkspaceFileI
       });
     }
   }
-}
-
-function parseProtoFile(content: string, relPath: string): ParsedProtoMessage[] {
-  const pkgMatch = content.match(/^\s*package\s+([a-zA-Z0-9_.]+)\s*;/m);
-  const javaPkgMatch = content.match(/^\s*option\s+java_package\s*=\s*"([^"]+)"\s*;/m);
-  const protoPackage = pkgMatch ? pkgMatch[1] : '';
-  const javaPackage = javaPkgMatch ? javaPkgMatch[1] : protoPackage;
-
-  const messages: ParsedProtoMessage[] = [];
-  const msgRegex = /message\s+([A-Za-z0-9_]+)\s*\{([^}]*)\}/g;
-  let match: RegExpExecArray | null;
-
-  while ((match = msgRegex.exec(content)) !== null) {
-    const msgName = match[1];
-    const body = match[2];
-    const fields: ParsedProtoField[] = [];
-    const fieldRegex = /^\s*(repeated\s+)?([A-Za-z0-9_.]+)\s+([A-Za-z0-9_]+)\s*=\s*(\d+)\s*;/gm;
-    let fieldMatch: RegExpExecArray | null;
-    while ((fieldMatch = fieldRegex.exec(body)) !== null) {
-      fields.push({
-        repeated: Boolean(fieldMatch[1]),
-        type: fieldMatch[2],
-        name: fieldMatch[3],
-        number: Number(fieldMatch[4]),
-      });
-    }
-    messages.push({
-      name: msgName,
-      fullName: protoPackage ? `${protoPackage}.${msgName}` : msgName,
-      javaPackage,
-      sourceFile: relPath,
-      fields,
-    });
-  }
-  return messages;
 }
 
 function isAllowedReadPath(requestedPath: string): string | null {
@@ -203,6 +165,52 @@ async function startServer(): Promise<void> {
       res.json({ path: requestedPath, content });
     } catch {
       res.status(404).json({ error: 'File not found' });
+    }
+  });
+
+  app.get('/api/workspace/diagrams', async (req, res) => {
+    const version = resolveVersion(req.query.version);
+    const mod = moduleForVersion(version);
+    const docsDir = path.join(WORKSPACE_ROOT, mod, 'docs', 'sequence-flows');
+    try {
+      const entries = await fs.readdir(docsDir, { withFileTypes: true });
+      const mdFiles = entries
+        .filter((e) => e.isFile() && /^\d{2}-.*\.md$/.test(e.name))
+        .map((e) => e.name)
+        .sort();
+
+      const diagrams: SequenceDiagramDoc[] = [];
+      for (const file of mdFiles) {
+        const fullPath = path.join(docsDir, file);
+        const relPath = `${mod}/docs/sequence-flows/${file}`;
+        const raw = await fs.readFile(fullPath, 'utf-8');
+        const parsed = parseSequenceMarkdown(raw, file, relPath);
+        if (parsed) {
+          diagrams.push(parsed);
+        }
+      }
+
+      res.json({ version, diagrams });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Failed to load sequence diagrams' });
+    }
+  });
+
+  app.get('/api/workspace/architecture', async (req, res) => {
+    const version = resolveVersion(req.query.version);
+    const mod = moduleForVersion(version);
+    const relPath = `${mod}/docs/ARCHITECTURE_AND_DECISIONS.md`;
+    const fullPath = path.join(WORKSPACE_ROOT, relPath);
+    try {
+      const raw = await fs.readFile(fullPath, 'utf-8');
+      const parsed = parseArchitectureMarkdown(raw, version, relPath);
+      if (!parsed) {
+        res.status(500).json({ error: `Unable to parse architecture doc at ${relPath}` });
+        return;
+      }
+      res.json(parsed);
+    } catch {
+      res.status(404).json({ error: `Architecture documentation not found for ${version}` });
     }
   });
 
