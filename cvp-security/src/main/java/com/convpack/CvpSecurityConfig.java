@@ -24,9 +24,9 @@ public class CvpSecurityConfig
     {
         http
                 .authorizeHttpRequests(this::authorizeCustomizer)
-                .sessionManagement(this::sessionCustimizer)
-                .csrf()
-                .cors();
+                .sessionManagement(this::sessionCustimizer);
+//                .csrf()
+//                .cors();
 
         return http.build();
     }

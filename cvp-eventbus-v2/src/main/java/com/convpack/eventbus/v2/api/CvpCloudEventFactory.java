@@ -16,7 +16,7 @@ import java.util.function.Supplier;
  * Thread-safe factory for building CloudEvents v1.0 instances with consistent defaults
  * ({@code id}, {@code source}, {@code time}, {@code datacontenttype}, and optional {@code dataschema}).
  */
-public final class CloudEventFactory {
+public final class CvpCloudEventFactory {
 
     public static final String EXT_CORRELATION_ID = "correlationid";
     public static final String EXT_TRACEPARENT = "traceparent";
@@ -27,11 +27,11 @@ public final class CloudEventFactory {
     private final Supplier<String> idGenerator;
     private final Clock clock;
 
-    public CloudEventFactory(URI defaultSource, EventSerializer serializer) {
+    public CvpCloudEventFactory(URI defaultSource, EventSerializer serializer) {
         this(defaultSource, serializer, () -> UUID.randomUUID().toString(), Clock.systemUTC());
     }
 
-    public CloudEventFactory(
+    public CvpCloudEventFactory(
             URI defaultSource,
             EventSerializer serializer,
             Supplier<String> idGenerator,

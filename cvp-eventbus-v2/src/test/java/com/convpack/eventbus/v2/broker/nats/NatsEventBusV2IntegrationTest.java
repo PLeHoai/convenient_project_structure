@@ -1,13 +1,6 @@
 package com.convpack.eventbus.v2.broker.nats;
 
-import com.convpack.eventbus.v2.api.CloudEventFactory;
-import com.convpack.eventbus.v2.api.ContentMode;
-import com.convpack.eventbus.v2.api.CvpBrokerType;
-import com.convpack.eventbus.v2.api.CvpEventBusSubject;
-import com.convpack.eventbus.v2.api.CvpEventBusSubjectPrefix;
-import com.convpack.eventbus.v2.api.CvpEventBusSubjects;
-import com.convpack.eventbus.v2.api.CvpEventHandler;
-import com.convpack.eventbus.v2.api.RawEvent;
+import com.convpack.eventbus.v2.api.*;
 import com.convpack.eventbus.v2.idempotency.CvpEventBusIdempotencyStore;
 import com.convpack.eventbus.v2.idempotency.IdempotencyKeyBuilder;
 import com.convpack.eventbus.v2.idempotency.InMemoryIdempotencyStore;
@@ -74,7 +67,7 @@ class NatsEventBusV2IntegrationTest {
 
     private Connection connection;
     private CompositeEventSerializer serializer;
-    private CloudEventFactory eventFactory;
+    private CvpCloudEventFactory eventFactory;
     private NatsCloudEventCodec codec;
     private NatsEventPublisher publisher;
 
@@ -83,9 +76,9 @@ class NatsEventBusV2IntegrationTest {
         String url = "nats://" + NATS_CONTAINER.getHost() + ":" + NATS_CONTAINER.getMappedPort(4222);
         connection = Nats.connect(new Options.Builder().server(url).build());
         serializer = new CompositeEventSerializer(List.of(new ProtobufEventSerializer(), new JsonEventSerializer()));
-        eventFactory = new CloudEventFactory(URI.create("urn:convpack:it-v2"), serializer);
+        eventFactory = new CvpCloudEventFactory(URI.create("urn:convpack:it-v2"), serializer);
         codec = new NatsCloudEventCodec(serializer);
-        publisher = new NatsEventPublisher(connection, codec, eventFactory, ContentMode.BINARY);
+        publisher = new NatsEventPublisher(connection, codec, eventFactory, CvpContentMode.BINARY);
     }
 
     @AfterEach
@@ -149,7 +142,7 @@ class NatsEventBusV2IntegrationTest {
         };
 
         NatsConsumerSettings settings = new NatsConsumerSettings(
-                StorageType.Memory, ContentMode.BINARY,
+                StorageType.Memory, CvpContentMode.BINARY,
                 Duration.ofSeconds(5), Duration.ofMillis(100),
                 Duration.ofMillis(300), Duration.ofMillis(50),
                 Duration.ofSeconds(2), Duration.ofMillis(200)
@@ -255,7 +248,7 @@ class NatsEventBusV2IntegrationTest {
         };
 
         NatsConsumerSettings settings = new NatsConsumerSettings(
-                StorageType.Memory, ContentMode.BINARY,
+                StorageType.Memory, CvpContentMode.BINARY,
                 Duration.ofSeconds(5), Duration.ofMillis(100),
                 Duration.ofMillis(300), Duration.ofMillis(50),
                 Duration.ofSeconds(2), Duration.ofMillis(200)
@@ -325,7 +318,7 @@ class NatsEventBusV2IntegrationTest {
         };
 
         NatsConsumerSettings settings = new NatsConsumerSettings(
-                StorageType.Memory, ContentMode.BINARY,
+                StorageType.Memory, CvpContentMode.BINARY,
                 Duration.ofSeconds(1), Duration.ofMillis(100),
                 Duration.ofMillis(250), Duration.ofMillis(50),
                 Duration.ofMillis(250), Duration.ofMillis(150)

@@ -1,6 +1,6 @@
 package com.convpack.eventbus.v2.serializer;
 
-import com.convpack.eventbus.v2.api.CloudEventFactory;
+import com.convpack.eventbus.v2.api.CvpCloudEventFactory;
 import com.convpack.eventbus.v2.api.EventSerializer;
 import com.convpack.eventbus.v2.api.exception.EventSerializationException;
 import io.cloudevents.CloudEvent;
@@ -14,7 +14,7 @@ import java.util.Optional;
 /**
  * Thread-safe delegating {@link EventSerializer} routing between Protobuf, JSON, and custom serializers.
  */
-public final class CompositeEventSerializer implements EventSerializer, CloudEventFactory.PayloadContentTypeResolver {
+public final class CompositeEventSerializer implements EventSerializer, CvpCloudEventFactory.PayloadContentTypeResolver {
 
     private final List<EventSerializer> delegates;
 

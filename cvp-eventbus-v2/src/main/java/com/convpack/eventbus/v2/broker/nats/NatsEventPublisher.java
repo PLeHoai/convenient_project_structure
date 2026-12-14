@@ -1,7 +1,7 @@
 package com.convpack.eventbus.v2.broker.nats;
 
-import com.convpack.eventbus.v2.api.CloudEventFactory;
-import com.convpack.eventbus.v2.api.ContentMode;
+import com.convpack.eventbus.v2.api.CvpCloudEventFactory;
+import com.convpack.eventbus.v2.api.CvpContentMode;
 import com.convpack.eventbus.v2.api.CvpEventBusSubject;
 import com.convpack.eventbus.v2.api.CvpEventPublisher;
 import com.convpack.eventbus.v2.api.PublishResult;
@@ -33,19 +33,19 @@ public final class NatsEventPublisher implements CvpEventPublisher {
     private final Connection connection;
     private final JetStream jetStream;
     private final NatsCloudEventCodec codec;
-    private final CloudEventFactory eventFactory;
-    private final ContentMode defaultContentMode;
+    private final CvpCloudEventFactory eventFactory;
+    private final CvpContentMode defaultCvpContentMode;
 
     public NatsEventPublisher(
             Connection connection,
             NatsCloudEventCodec codec,
-            CloudEventFactory eventFactory,
-            ContentMode defaultContentMode
+            CvpCloudEventFactory eventFactory,
+            CvpContentMode defaultCvpContentMode
     ) {
         this.connection = Objects.requireNonNull(connection, "connection must not be null");
         this.codec = Objects.requireNonNull(codec, "codec must not be null");
         this.eventFactory = Objects.requireNonNull(eventFactory, "eventFactory must not be null");
-        this.defaultContentMode = Objects.requireNonNull(defaultContentMode, "defaultContentMode must not be null");
+        this.defaultCvpContentMode = Objects.requireNonNull(defaultCvpContentMode, "defaultContentMode must not be null");
         try {
             this.jetStream = connection.jetStream();
         } catch (IOException ex) {
@@ -60,7 +60,7 @@ public final class NatsEventPublisher implements CvpEventPublisher {
         String natsSubject = NatsSubjectMapper.toPublishSubject(subject);
 
         try (EventMdcContext.Scope ignored = EventMdcContext.open(event)) {
-            NatsMessage message = codec.encode(natsSubject, event, defaultContentMode);
+            NatsMessage message = codec.encode(natsSubject, event, defaultCvpContentMode);
             connection.publish(message);
             log.debug("Published fire-and-forget CloudEvent id={} type={} to NATS subject '{}'",
                     event.getId(), event.getType(), natsSubject);
@@ -80,7 +80,7 @@ public final class NatsEventPublisher implements CvpEventPublisher {
         String natsSubject = NatsSubjectMapper.toPublishSubject(subject);
 
         try (EventMdcContext.Scope ignored = EventMdcContext.open(event)) {
-            NatsMessage message = codec.encode(natsSubject, event, defaultContentMode);
+            NatsMessage message = codec.encode(natsSubject, event, defaultCvpContentMode);
             PublishAck ack = jetStream.publish(message);
             log.debug("Published durable CloudEvent id={} type={} to NATS subject '{}' (stream={}, seq={})",
                     event.getId(), event.getType(), natsSubject, ack.getStream(), ack.getSeqno());
@@ -112,7 +112,7 @@ public final class NatsEventPublisher implements CvpEventPublisher {
         Objects.requireNonNull(subject, "subject must not be null");
         Objects.requireNonNull(event, "event must not be null");
         String natsSubject = NatsSubjectMapper.toPublishSubject(subject);
-        NatsMessage message = codec.encode(natsSubject, event, defaultContentMode);
+        NatsMessage message = codec.encode(natsSubject, event, defaultCvpContentMode);
         return jetStream.publishAsync(message)
                 .thenApply(ack -> PublishResult.durableConfirmed(
                         event.getId(), natsSubject, ack.getStream(), ack.getSeqno()))

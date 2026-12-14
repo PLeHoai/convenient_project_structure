@@ -51,5 +51,5 @@ sequenceDiagram
 | Layer | Java Classes | Key Responsibility |
 | --- | --- | --- |
 | Typed Subject Registry | `CvpEventBusSubject`, `CvpEventBusSubjectPrefix`, `CvpEventBusSubjects`, `NatsSubjectMapper` | Enforces structured subject tokens, forbids publish wildcards, and computes deterministic `<subject>.partition.<index>` destinations. |
-| Event Factory & Codecs | `CloudEventFactory`, `CompositeEventSerializer`, `ProtobufEventSerializer`, `JsonEventSerializer` | Auto-populates CloudEvents v1.0 attributes (`id`, `source`, `time`) and serializes root `./proto/` Protobuf messages or Jackson 3 JSON records. |
+| Event Factory & Codecs | `CvpCloudEventFactory`, `CompositeEventSerializer`, `ProtobufEventSerializer`, `JsonEventSerializer` | Auto-populates CloudEvents v1.0 attributes (`id`, `source`, `time`) and serializes root `./proto/` Protobuf messages or Jackson 3 JSON records. |
 | Wire Transport | `NatsCloudEventCodec`, `NatsEventPublisher`, `PublishResult` | Encodes Binary (`ce-*` headers) or Structured (`application/cloudevents+*`) CloudEvents and `RawEvent` frames, stamping `Nats-Msg-Id` for JetStream deduplication. |

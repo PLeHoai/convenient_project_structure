@@ -11,7 +11,7 @@ package com.convpack.eventbus.v2.api;
  *       {@code application/cloudevents+protobuf}.</li>
  * </ul>
  */
-public enum ContentMode {
+public enum CvpContentMode {
     BINARY,
     STRUCTURED
 }

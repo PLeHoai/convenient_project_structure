@@ -33,8 +33,7 @@ import io.nats.client.api.StreamConfiguration;
 import io.nats.client.api.StreamInfo;
 import io.nats.client.impl.Headers;
 import io.nats.client.impl.NatsMessage;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 
 import java.io.IOException;
 import java.time.Duration;
@@ -80,9 +79,9 @@ import java.util.concurrent.locks.ReentrantLock;
  *       {@code <subject>.dlq} + {@code term()} once {@code deliveredCount >= maxDeliver}.</li>
  * </ul>
  */
+@Slf4j
 public final class NatsDurableEventConsumerManager implements EventConsumerManager {
 
-    private static final Logger log = LoggerFactory.getLogger(NatsDurableEventConsumerManager.class);
     private static final int STREAM_NOT_FOUND_ERR_CODE = 10059;
     private static final int HEALTH_PROBE_EMPTY_CYCLES = 4;
 
@@ -723,7 +722,7 @@ public final class NatsDurableEventConsumerManager implements EventConsumerManag
 
     private void routeCloudEventToDlq(PartitionBinding binding, CloudEvent event, String reason, long deliveredCount) {
         try {
-            NatsMessage encoded = codec.encode(binding.dlqNatsSubject(), event, settings.dlqContentMode());
+            NatsMessage encoded = codec.encode(binding.dlqNatsSubject(), event, settings.dlqCvpContentMode());
             Headers headers = encoded.getHeaders() != null ? encoded.getHeaders() : new Headers();
             headers.put(HEADER_DLQ_ORIGINAL_SUBJECT, binding.natsSubject());
             headers.put(HEADER_DLQ_DELIVERY_COUNT, Long.toString(deliveredCount));

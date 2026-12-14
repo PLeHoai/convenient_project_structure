@@ -1,6 +1,6 @@
 package com.convpack.eventbus.v2.autoconfigure;
 
-import com.convpack.eventbus.v2.api.CloudEventFactory;
+import com.convpack.eventbus.v2.api.CvpCloudEventFactory;
 import com.convpack.eventbus.v2.api.CvpEventBusDurableStreamInitializer;
 import com.convpack.eventbus.v2.api.CvpEventBusStreamInitializerManager;
 import com.convpack.eventbus.v2.api.CvpEventHandler;
@@ -28,8 +28,7 @@ import io.nats.client.ConnectionListener;
 import io.nats.client.ErrorListener;
 import io.nats.client.Nats;
 import io.nats.client.Options;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
@@ -61,12 +60,11 @@ import java.util.function.Supplier;
  *   <li>Default fallback: {@link InMemoryIdempotencyStore}.</li>
  * </ol>
  */
+@Slf4j
 @AutoConfiguration
 @EnableConfigurationProperties(EventBusV2Properties.class)
 @ConditionalOnProperty(prefix = "cvp.eventbus", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class CvpEventBusV2AutoConfiguration {
-
-    private static final Logger log = LoggerFactory.getLogger(CvpEventBusV2AutoConfiguration.class);
 
     // -------------------------------------------------------------------------
     // Serialization & CloudEventFactory
@@ -132,14 +130,14 @@ public class CvpEventBusV2AutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public CloudEventFactory cloudEventFactoryV2(
+    public CvpCloudEventFactory cloudEventFactoryV2(
             EventBusV2Properties properties,
             CompositeEventSerializer serializer,
             ObjectProvider<Clock> clockProvider
     ) {
         Clock clock = clockProvider.getIfAvailable(Clock::systemUTC);
         Supplier<String> idGenerator = () -> UUID.randomUUID().toString();
-        return new CloudEventFactory(properties.cloudevents().source(), serializer, idGenerator, clock);
+        return new CvpCloudEventFactory(properties.cloudevents().source(), serializer, idGenerator, clock);
     }
 
     // -------------------------------------------------------------------------
@@ -297,7 +295,7 @@ public class CvpEventBusV2AutoConfiguration {
             EventBusV2Properties.NatsProperties nats = properties.nats();
             return new NatsConsumerSettings(
                     nats.defaultStreamStorageType(),
-                    properties.cloudevents().contentMode(),
+                    properties.cloudevents().cvpContentMode(),
                     nats.ackWait(),
                     nats.nakDelay(),
                     nats.fetchTimeout(),
@@ -313,14 +311,14 @@ public class CvpEventBusV2AutoConfiguration {
         public NatsEventPublisher natsEventPublisherV2(
                 Connection connection,
                 NatsCloudEventCodec codec,
-                CloudEventFactory eventFactory,
+                CvpCloudEventFactory eventFactory,
                 EventBusV2Properties properties
         ) {
             return new NatsEventPublisher(
                     connection,
                     codec,
                     eventFactory,
-                    properties.cloudevents().contentMode()
+                    properties.cloudevents().cvpContentMode()
             );
         }
 

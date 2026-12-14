@@ -1,7 +1,7 @@
 package com.convpack.eventbus.v2.broker.nats;
 
-import com.convpack.eventbus.v2.api.CloudEventFactory;
-import com.convpack.eventbus.v2.api.ContentMode;
+import com.convpack.eventbus.v2.api.CvpCloudEventFactory;
+import com.convpack.eventbus.v2.api.CvpContentMode;
 import com.convpack.eventbus.v2.api.RawEvent;
 import com.convpack.eventbus.v2.api.exception.EventSerializationException;
 import com.convpack.eventbus.v2.serializer.CompositeEventSerializer;
@@ -28,7 +28,7 @@ class NatsCloudEventCodecAndSerializerTest {
 
     private final CompositeEventSerializer serializer = new CompositeEventSerializer(
             List.of(new ProtobufEventSerializer(), new JsonEventSerializer()));
-    private final CloudEventFactory factory = new CloudEventFactory(URI.create("urn:convpack:test"), serializer);
+    private final CvpCloudEventFactory factory = new CvpCloudEventFactory(URI.create("urn:convpack:test"), serializer);
     private final NatsCloudEventCodec codec = new NatsCloudEventCodec(serializer);
 
     @Test
@@ -45,17 +45,17 @@ class NatsCloudEventCodecAndSerializerTest {
                 "com.convpack.order.created.v1",
                 "ord-900",
                 protoPayload,
-                Map.of(CloudEventFactory.EXT_CORRELATION_ID, "corr-1")
+                Map.of(CvpCloudEventFactory.EXT_CORRELATION_ID, "corr-1")
         );
 
-        NatsMessage binaryMsg = codec.encode("cvp.orders.created", event, ContentMode.BINARY);
+        NatsMessage binaryMsg = codec.encode("cvp.orders.created", event, CvpContentMode.BINARY);
         CloudEvent decodedBinary = codec.decode(binaryMsg);
         OrderCreatedEvent parsedBinary = serializer.deserializeData(decodedBinary, OrderCreatedEvent.class);
 
         assertThat(parsedBinary).isEqualTo(protoPayload);
-        assertThat(decodedBinary.getExtension(CloudEventFactory.EXT_CORRELATION_ID)).isEqualTo("corr-1");
+        assertThat(decodedBinary.getExtension(CvpCloudEventFactory.EXT_CORRELATION_ID)).isEqualTo("corr-1");
 
-        NatsMessage structuredMsg = codec.encode("cvp.orders.created", event, ContentMode.STRUCTURED);
+        NatsMessage structuredMsg = codec.encode("cvp.orders.created", event, CvpContentMode.STRUCTURED);
         CloudEvent decodedStructured = codec.decode(structuredMsg);
         OrderCreatedEvent parsedStructured = serializer.deserializeData(decodedStructured, OrderCreatedEvent.class);
 
@@ -67,10 +67,10 @@ class NatsCloudEventCodecAndSerializerTest {
         JsonOrder order = new JsonOrder("ord-json-1", 4999L);
         CloudEvent event = factory.create("com.convpack.order.created.v1", order);
 
-        CloudEvent decodedBinary = codec.decode(codec.encode("cvp.orders.json", event, ContentMode.BINARY));
+        CloudEvent decodedBinary = codec.decode(codec.encode("cvp.orders.json", event, CvpContentMode.BINARY));
         assertThat(serializer.deserializeData(decodedBinary, JsonOrder.class)).isEqualTo(order);
 
-        CloudEvent decodedStructured = codec.decode(codec.encode("cvp.orders.json", event, ContentMode.STRUCTURED));
+        CloudEvent decodedStructured = codec.decode(codec.encode("cvp.orders.json", event, CvpContentMode.STRUCTURED));
         assertThat(serializer.deserializeData(decodedStructured, JsonOrder.class)).isEqualTo(order);
     }
 

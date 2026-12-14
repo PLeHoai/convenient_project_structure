@@ -1,6 +1,6 @@
 package com.convpack.eventbus.v2.observability;
 
-import com.convpack.eventbus.v2.api.CloudEventFactory;
+import com.convpack.eventbus.v2.api.CvpCloudEventFactory;
 import io.cloudevents.CloudEvent;
 import org.slf4j.MDC;
 
@@ -19,8 +19,8 @@ public final class EventMdcContext {
     public static final String MDC_CE_ID = "ce_id";
     public static final String MDC_CE_TYPE = "ce_type";
     public static final String MDC_CE_SOURCE = "ce_source";
-    public static final String MDC_CORRELATION_ID = CloudEventFactory.EXT_CORRELATION_ID;
-    public static final String MDC_TRACEPARENT = CloudEventFactory.EXT_TRACEPARENT;
+    public static final String MDC_CORRELATION_ID = CvpCloudEventFactory.EXT_CORRELATION_ID;
+    public static final String MDC_TRACEPARENT = CvpCloudEventFactory.EXT_TRACEPARENT;
 
     private static final List<String> MANAGED_KEYS = List.of(
             MDC_CE_ID,
@@ -41,10 +41,10 @@ public final class EventMdcContext {
         putIfPresent(MDC_CE_TYPE, event.getType());
         putIfPresent(MDC_CE_SOURCE, event.getSource() != null ? event.getSource().toString() : null);
 
-        Object correlationId = event.getExtension(CloudEventFactory.EXT_CORRELATION_ID);
+        Object correlationId = event.getExtension(CvpCloudEventFactory.EXT_CORRELATION_ID);
         putIfPresent(MDC_CORRELATION_ID, correlationId != null ? correlationId.toString() : null);
 
-        Object traceparent = event.getExtension(CloudEventFactory.EXT_TRACEPARENT);
+        Object traceparent = event.getExtension(CvpCloudEventFactory.EXT_TRACEPARENT);
         putIfPresent(MDC_TRACEPARENT, traceparent != null ? traceparent.toString() : null);
 
         return new Scope(previous);

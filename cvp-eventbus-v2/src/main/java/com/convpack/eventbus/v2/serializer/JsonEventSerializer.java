@@ -86,9 +86,12 @@ public final class JsonEventSerializer implements EventSerializer {
         }
         try {
             return objectMapper.readValue(data.toBytes(), targetType);
-        } catch (JacksonException | RuntimeException ex) {
+        } catch (JacksonException jEx) {
             throw new EventSerializationException(
-                    "Failed to deserialize JSON CloudEvent '" + event.getId() + "' into " + targetType.getName(), ex);
+                    "Failed to deserialize JSON CloudEvent '" + event.getId() + "' into " + targetType.getName(), jEx);
+        } catch (RuntimeException ex) {
+            throw new EventSerializationException(
+                    "Failed to deserialize JSON CloudEvent: runtime exception '" + event.getId() + "' into " + targetType.getName(), ex);
         }
     }
 

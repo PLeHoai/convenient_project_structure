@@ -1,6 +1,6 @@
 package com.convpack.eventbus.v2.broker.nats;
 
-import com.convpack.eventbus.v2.api.ContentMode;
+import com.convpack.eventbus.v2.api.CvpContentMode;
 import com.convpack.eventbus.v2.api.EventSerializer;
 import com.convpack.eventbus.v2.api.RawEvent;
 import com.convpack.eventbus.v2.api.exception.EventSerializationException;
@@ -53,12 +53,12 @@ public final class NatsCloudEventCodec {
     /**
      * Encodes a {@link CloudEvent} into a {@link NatsMessage} in Binary or Structured Content Mode.
      */
-    public NatsMessage encode(String natsSubject, CloudEvent event, ContentMode contentMode) {
+    public NatsMessage encode(String natsSubject, CloudEvent event, CvpContentMode cvpContentMode) {
         Objects.requireNonNull(natsSubject, "natsSubject must not be null");
         Objects.requireNonNull(event, "event must not be null");
-        Objects.requireNonNull(contentMode, "contentMode must not be null");
+        Objects.requireNonNull(cvpContentMode, "contentMode must not be null");
 
-        return switch (contentMode) {
+        return switch (cvpContentMode) {
             case BINARY -> encodeBinary(natsSubject, event);
             case STRUCTURED -> encodeStructured(natsSubject, event);
         };

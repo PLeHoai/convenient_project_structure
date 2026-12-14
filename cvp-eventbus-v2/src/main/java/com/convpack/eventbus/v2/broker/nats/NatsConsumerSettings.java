@@ -1,6 +1,6 @@
 package com.convpack.eventbus.v2.broker.nats;
 
-import com.convpack.eventbus.v2.api.ContentMode;
+import com.convpack.eventbus.v2.api.CvpContentMode;
 import io.nats.client.api.StorageType;
 
 import java.time.Duration;
@@ -11,7 +11,7 @@ import java.util.Objects;
  * and {@link NatsNonDurableEventConsumerManager}.
  *
  * @param defaultStreamStorageType JetStream storage type for auto-provisioned streams ({@code File} or {@code Memory})
- * @param dlqContentMode           CloudEvents content mode used when forwarding failed events to DLQ
+ * @param dlqCvpContentMode           CloudEvents content mode used when forwarding failed events to DLQ
  * @param ackWait                  JetStream ack wait timeout before redelivery
  * @param nakDelay                 default redelivery delay applied on {@code nak}
  * @param fetchTimeout             pull/poll fetch wait timeout per batch cycle
@@ -21,7 +21,7 @@ import java.util.Objects;
  */
 public record NatsConsumerSettings(
         StorageType defaultStreamStorageType,
-        ContentMode dlqContentMode,
+        CvpContentMode dlqCvpContentMode,
         Duration ackWait,
         Duration nakDelay,
         Duration fetchTimeout,
@@ -32,7 +32,7 @@ public record NatsConsumerSettings(
 
     public NatsConsumerSettings {
         Objects.requireNonNull(defaultStreamStorageType, "defaultStreamStorageType must not be null");
-        Objects.requireNonNull(dlqContentMode, "dlqContentMode must not be null");
+        Objects.requireNonNull(dlqCvpContentMode, "dlqContentMode must not be null");
         Objects.requireNonNull(ackWait, "ackWait must not be null");
         Objects.requireNonNull(nakDelay, "nakDelay must not be null");
         Objects.requireNonNull(fetchTimeout, "fetchTimeout must not be null");
@@ -66,7 +66,7 @@ public record NatsConsumerSettings(
     public static NatsConsumerSettings defaults() {
         return new NatsConsumerSettings(
                 StorageType.File,
-                ContentMode.BINARY,
+                CvpContentMode.BINARY,
                 Duration.ofSeconds(30),
                 Duration.ofSeconds(2),
                 Duration.ofMillis(500),

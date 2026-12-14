@@ -359,7 +359,7 @@ public final class CvpNatsHandlerConfigCustomizer implements CvpEventBusHandlerC
             builder.headersOnly(headersOnly);
         }
         if (backOff != null && !backOff.isEmpty()) {
-            builder.backOff(List.copyOf(backOff));
+            builder.backoff(List.copyOf(backOff));
         }
         if (metadata != null && !metadata.isEmpty()) {
             builder.metadata(Map.copyOf(metadata));

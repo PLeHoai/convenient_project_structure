@@ -30,7 +30,7 @@
 		<lombok.version>1.18.46</lombok.version>
 		<fasterxml.uuid.version>5.2.0</fasterxml.uuid.version>
 		<cloudevents.version>5.1.0</cloudevents.version>
-		<protobuf.version>4.30.2</protobuf.version>
+		<protobuf.version>4.35.1</protobuf.version>
 		<protobuf-maven-plugin.version>5.1.7</protobuf-maven-plugin.version>
 		<jnats.version>2.27.0</jnats.version>
 		<testcontainers.version>1.20.6</testcontainers.version>
@@ -131,11 +131,15 @@
 				<version>${protobuf.version}</version>
 			</dependency>
 			<dependency>
+				<groupId>com.google.protobuf</groupId>
+				<artifactId>protobuf-java-util</artifactId>
+				<version>${protobuf.version}</version>
+			</dependency>
+			<dependency>
 				<groupId>io.nats</groupId>
 				<artifactId>jnats</artifactId>
 				<version>${jnats.version}</version>
 			</dependency>
-
 			<dependency>
 				<groupId>org.testcontainers</groupId>
 				<artifactId>testcontainers-bom</artifactId>
@@ -147,11 +151,15 @@
 	</dependencyManagement>
 
 	<build>
+		<pluginManagement>
+			<plugins>
+				<plugin>
+					<groupId>org.springframework.boot</groupId>
+					<artifactId>spring-boot-maven-plugin</artifactId>
+				</plugin>
+			</plugins>
+		</pluginManagement>
 		<plugins>
-			<plugin>
-				<groupId>org.springframework.boot</groupId>
-				<artifactId>spring-boot-maven-plugin</artifactId>
-			</plugin>
 			<plugin>
 				<groupId>org.apache.maven.plugins</groupId>
 				<artifactId>maven-compiler-plugin</artifactId>

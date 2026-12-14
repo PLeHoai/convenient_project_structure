@@ -56,7 +56,7 @@
                 <version>${protobuf-maven-plugin.version}</version>
                 <configuration>
                     <sourceDirectories>
-                        <sourceDirectory>${project.basedir}/../proto</sourceDirectory>
+                        <sourceDirectory>${project.basedir}/../proto/</sourceDirectory>
                     </sourceDirectories>
                     <protoc>
                         <kind>binary-maven</kind>

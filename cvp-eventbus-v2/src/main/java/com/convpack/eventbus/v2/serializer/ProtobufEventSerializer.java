@@ -81,9 +81,14 @@ public final class ProtobufEventSerializer implements EventSerializer {
         }
         try {
             return BytesCloudEventData.wrap(protoCodec.toBytes(messageLite));
-        } catch (ProtoSerializationException | RuntimeException ex) {
+        } catch (ProtoSerializationException protoEx) {
             throw new EventSerializationException(
-                    "Failed to serialize Protobuf payload of type " + payload.getClass().getName(), ex);
+                    "Failed to serialize Protobuf payload of type " + payload.getClass().getName(), protoEx);
+        }
+        catch (RuntimeException rEx)
+        {
+            throw new EventSerializationException(
+                    "Failed to serialize payload: runtime exception " + payload.getClass().getName(), rEx);
         }
     }
 
@@ -104,9 +109,14 @@ public final class ProtobufEventSerializer implements EventSerializer {
         try {
             Class<? extends MessageLite> protoClass = (Class<? extends MessageLite>) targetType;
             return (T) protoCodec.fromBytes(data.toBytes(), protoClass);
-        } catch (ProtoSerializationException | RuntimeException ex) {
+        } catch (ProtoSerializationException protoEx) {
             throw new EventSerializationException(
-                    "Failed to deserialize Protobuf CloudEvent '" + event.getId() + "' into " + targetType.getName(), ex);
+                    "Failed to deserialize Protobuf CloudEvent '" + event.getId() + "' into " + targetType.getName(), protoEx);
+        }
+        catch (RuntimeException rEx)
+        {
+            throw new EventSerializationException(
+                    "Failed to serialize payload: runtime exception " + event.getId(), rEx);
         }
     }
 

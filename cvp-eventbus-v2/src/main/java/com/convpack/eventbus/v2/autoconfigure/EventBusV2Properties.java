@@ -1,6 +1,6 @@
 package com.convpack.eventbus.v2.autoconfigure;
 
-import com.convpack.eventbus.v2.api.ContentMode;
+import com.convpack.eventbus.v2.api.CvpContentMode;
 import io.nats.client.api.StorageType;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -43,7 +43,7 @@ public record EventBusV2Properties(
      */
     public record CloudEventsProperties(
             @NotNull @DefaultValue("urn:convpack:application") URI source,
-            @NotNull @DefaultValue("BINARY") ContentMode contentMode
+            @NotNull @DefaultValue("BINARY") CvpContentMode cvpContentMode
     ) {
     }
 

@@ -8,10 +8,7 @@ package com.convpack.eventbus.v2.api;
  * matching their {@link CvpBrokerType}.
  */
 public enum CvpBrokerType {
-    /** NATS.io (Core NATS for non-durable; NATS JetStream for durable). */
     NATS,
-    /** Apache Kafka (reserved for future broker module). */
     KAFKA,
-    /** RabbitMQ / AMQP 0-9-1 (reserved for future broker module). */
     RABBITMQ
 }
