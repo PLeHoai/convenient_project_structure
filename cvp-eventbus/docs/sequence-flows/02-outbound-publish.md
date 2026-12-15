@@ -57,13 +57,13 @@ sequenceDiagram
 
     Pub->>Mdc: open(event) [ce_id, ce_type, ce_source, correlationid, traceparent]
     activate Mdc
-    Pub->>Codec: encode(natsSubject, event, defaultCvpContentMode)
+    Pub->>Codec: encode(natsSubject, event, defaultContentMode)
     activate Codec
 
-    alt cvpContentMode == BINARY (Default)
+    alt contentMode == BINARY (Default)
         Codec->>Codec: Map ce-specversion, ce-id, ce-source, ce-type, ce-* to NATS Headers
         Codec->>Codec: Set Content-Type = datacontenttype and body = event.getData().toBytes()
-    else cvpContentMode == STRUCTURED
+    else contentMode == STRUCTURED
         Codec->>Comp: resolveStructuredSerializer(event).serializeStructured(event)
         Comp-->>Codec: CloudEvent wire bytes (JSON or Protobuf format)
         Codec->>Codec: Set Content-Type = application/cloudevents+{json|protobuf}
@@ -91,6 +91,6 @@ sequenceDiagram
 | Layer | Java Classes | Key Responsibility |
 | --- | --- | --- |
 | Application | Domain Service | Calls `publish`, `publishDurable`, or `*Async` with `CvpEventBusSubject` |
-| API & Observability | `CvpCloudEventFactory`, `EventMdcContext`, `PublishResult` | Populates CloudEvents v1.0 defaults, binds SLF4J MDC, returns typed receipt |
+| API & Observability | `CloudEventFactory`, `EventMdcContext`, `PublishResult` | Populates CloudEvents v1.0 defaults, binds SLF4J MDC, returns typed receipt |
 | Serialization | `CompositeEventSerializer`, `ProtobufEventSerializer`, `JsonEventSerializer`, `ProtoCodec`, `ProtoSchemaResolver` | Encodes domain payload bytes and resolves `urn:protobuf:*` `dataschema` |
 | Broker Adapter | `NatsEventPublisher`, `NatsSubjectMapper`, `NatsCloudEventCodec` | Validates concrete subject, applies Binary/Structured wire binding, publishes to Core or JetStream |

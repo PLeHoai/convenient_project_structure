@@ -409,3 +409,53 @@ ${subjectEntries}
     }
 }`;
 }
+
+export const NATS_RAW_EVENT_ID_HEADER = 'x-cvp-event-id';
+
+export interface V2SpringYamlState {
+  sourceUri: string;
+  cvpContentMode: 'BINARY' | 'STRUCTURED';
+  idempotencyType: 'IN_MEMORY' | 'NATS_KV' | 'REDIS';
+  idempotencyTtl: string;
+  natsKvBucket: string;
+  redisKeyPrefix: string;
+  natsUrl: string;
+  connectionName: string;
+  storageType: 'File' | 'Memory';
+  ackWaitSeconds: number;
+  nakDelaySeconds: number;
+  heartbeatSeconds: number;
+  drainSeconds: number;
+}
+
+export function generateV2SpringYaml(state: V2SpringYamlState): string {
+  return `cvp:
+  eventbus:
+    enabled: true
+    cloudevents:
+      source: ${state.sourceUri}
+      cvp-content-mode: ${state.cvpContentMode}
+    idempotency:
+      # IN_MEMORY (default) | NATS_KV | REDIS
+      # Overridden by CvpEventBusIdempotencyCustomStore bean if present
+      type: ${state.idempotencyType}
+      default-ttl: ${state.idempotencyTtl}
+      nats-kv-bucket: ${state.natsKvBucket}
+      redis-key-prefix: ${state.redisKeyPrefix}
+    nats:
+      enabled: true
+      servers:
+        - ${state.natsUrl}
+      connection-name: ${state.connectionName}
+      connection-timeout: 10s
+      reconnect-wait: 2s
+      max-reconnects: -1
+      default-stream-storage-type: ${state.storageType}
+      ack-wait: ${state.ackWaitSeconds}s
+      nak-delay: ${state.nakDelaySeconds}s
+      fetch-timeout: 500ms
+      batch-window: 50ms
+      heartbeat-interval: ${state.heartbeatSeconds}s
+      consumer-regen-backoff: 500ms
+      shutdown-drain-timeout: ${state.drainSeconds}s`;
+}

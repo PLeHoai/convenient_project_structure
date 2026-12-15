@@ -103,8 +103,8 @@ export default function App() {
           })}
         </nav>
 
-        <div className="shrink-0 border-t border-slate-200 px-5 py-3 text-xs text-slate-500">
-          Java 21 · Spring Boot · CloudEvents 1.0
+        <div className="shrink-0 border-t border-slate-200 px-4 py-3 text-[11px] text-slate-500 whitespace-nowrap">
+          Java 21 · Boot 4.1 · CloudEvents 5.1
         </div>
       </aside>
 

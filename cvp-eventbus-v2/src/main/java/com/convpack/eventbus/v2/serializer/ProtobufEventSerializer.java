@@ -116,7 +116,7 @@ public final class ProtobufEventSerializer implements EventSerializer {
         catch (RuntimeException rEx)
         {
             throw new EventSerializationException(
-                    "Failed to serialize payload: runtime exception " + event.getId(), rEx);
+                    "Failed to deserialize Protobuf payload: runtime exception " + event.getId(), rEx);
         }
     }
 

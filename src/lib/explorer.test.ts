@@ -10,7 +10,9 @@ import {
 import {
   DEFAULT_HANDLER_STATE,
   DEFAULT_STREAM_STATE,
+  NATS_RAW_EVENT_ID_HEADER,
   generateV2HandlerCode,
+  generateV2SpringYaml,
   generateV2StreamInitializerCode,
   validateHandlerConfig,
   validateStreamInitializerConfig,
@@ -76,7 +78,7 @@ test('parseArchitectureMarkdown parses v2 and v1 Architecture & ADRs docs', asyn
   assert.ok(v1Doc.decisions.length >= 3, 'Expected v1 ADRs');
 });
 
-test('v2Codegen generates valid Handler + Customizer and Stream Initializer Java code', () => {
+test('v2Codegen generates valid Handler + Customizer, Stream Initializer, and Spring YAML', () => {
   const handlerNotices = validateHandlerConfig(DEFAULT_HANDLER_STATE);
   assert.ok(handlerNotices.every((n) => n.level !== 'error'));
 
@@ -114,4 +116,57 @@ test('v2Codegen generates valid Handler + Customizer and Stream Initializer Java
     replicas: 6,
   });
   assert.ok(badStreamNotices.filter((n) => n.level === 'error').length >= 2);
+
+  const yaml = generateV2SpringYaml({
+    sourceUri: 'urn:convpack:order-service',
+    cvpContentMode: 'STRUCTURED',
+    idempotencyType: 'NATS_KV',
+    idempotencyTtl: '24h',
+    natsKvBucket: 'cvp_eventbus_idempotency',
+    redisKeyPrefix: 'cvp:eventbus:idem:',
+    natsUrl: 'nats://localhost:4222',
+    connectionName: 'order-service-eventbus-v2',
+    storageType: 'File',
+    ackWaitSeconds: 30,
+    nakDelaySeconds: 2,
+    heartbeatSeconds: 10,
+    drainSeconds: 15,
+  });
+  assert.ok(yaml.includes('cvp-content-mode: STRUCTURED'));
+  assert.ok(!yaml.includes('\n      content-mode:'));
+});
+
+test('synced Java contracts, example YAML, and v2/v1 docs stay aligned', async () => {
+  const exampleYaml = await fs.readFile(
+    path.join(ROOT, 'cvp-eventbus-v2', 'src', 'main', 'resources', 'application-eventbus-v2-example.yaml'),
+    'utf-8'
+  );
+  assert.ok(
+    exampleYaml.includes('cvp-content-mode: BINARY'),
+    'v2 example YAML must bind cvp-content-mode matching EventBusV2Properties#cvpContentMode'
+  );
+
+  const codecJava = await fs.readFile(
+    path.join(ROOT, 'cvp-eventbus-v2', 'src', 'main', 'java', 'com', 'convpack', 'eventbus', 'v2', 'broker', 'nats', 'NatsCloudEventCodec.java'),
+    'utf-8'
+  );
+  assert.ok(
+    codecJava.includes(`HEADER_RAW_EVENT_ID = "${NATS_RAW_EVENT_ID_HEADER}"`),
+    'Explorer raw header constant must match NatsCloudEventCodec.HEADER_RAW_EVENT_ID'
+  );
+
+  const v2Seq2 = await fs.readFile(
+    path.join(ROOT, 'cvp-eventbus-v2', 'docs', 'sequence-flows', '02-outbound-publish-cloudevents-raw-and-partitions.md'),
+    'utf-8'
+  );
+  assert.ok(v2Seq2.includes('CvpCloudEventFactory'));
+  assert.ok(v2Seq2.includes('CvpContentMode'));
+  assert.ok(v2Seq2.includes('x-cvp-event-id'));
+
+  const v1Seq2 = await fs.readFile(
+    path.join(ROOT, 'cvp-eventbus', 'docs', 'sequence-flows', '02-outbound-publish.md'),
+    'utf-8'
+  );
+  assert.ok(v1Seq2.includes('defaultContentMode'));
+  assert.ok(!v1Seq2.includes('CvpCloudEventFactory'));
 });

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
+import { NATS_RAW_EVENT_ID_HEADER } from '../lib/v2Codegen';
 import type { SerializerChoice, WireModeChoice } from '../types';
 
 export function CloudEventsWireView() {
@@ -32,7 +33,7 @@ export function CloudEventsWireView() {
     let headers: Array<{ name: string; value: string }>;
     if (wireMode === 'RAW') {
       headers = [
-        { name: 'cvp-event-id', value: eventId },
+        { name: NATS_RAW_EVENT_ID_HEADER, value: eventId },
         { name: 'Nats-Msg-Id', value: eventId },
         { name: 'Content-Type', value: 'application/octet-stream' },
       ];
@@ -61,7 +62,7 @@ export function CloudEventsWireView() {
     if (wireMode === 'RAW') {
       bodyPreview = `# RawEvent(eventId="${eventId}", data=byte[])
 # Delivered directly to CvpEventHandler#handleRaw(List<RawEvent>) when useCloudEvent() == false
-# Zero CloudEvents envelope parsing overhead; cvp-event-id or Nats-Msg-Id provides stable eventId
+# Zero CloudEvents envelope parsing overhead; ${NATS_RAW_EVENT_ID_HEADER} or Nats-Msg-Id provides stable eventId
 <raw opaque payload bytes: 68 bytes>
 # Note: On DLQ routing, Nats-Msg-Id is stripped so JetStream never deduplicates the DLQ entry`;
     } else if (wireMode === 'BINARY' && serializer === 'PROTOBUF') {
@@ -126,9 +127,9 @@ binary_data: <OrderCreatedEvent proto3 bytes>`;
     }
 
     const mdc = [
-      { key: 'cvp_consumer', value: durableName || 'order-billing-worker' },
-      { key: 'ce_id', value: eventId },
-      { key: 'ce_type', value: wireMode === 'RAW' ? '(raw-mode)' : eventType },
+      { key: 'ce_id', value: wireMode === 'RAW' ? '(batch-scope)' : eventId },
+      { key: 'ce_source', value: wireMode === 'RAW' ? durableName || 'order-billing-worker' : source },
+      { key: 'ce_type', value: wireMode === 'RAW' ? 'cvp.orders.created[batch=1]' : eventType },
       { key: 'correlationid', value: wireMode === 'RAW' ? '(unset)' : correlationId || '(unset)' },
       { key: 'traceparent', value: wireMode === 'RAW' ? '(unset)' : traceparent || '(unset)' },
     ];

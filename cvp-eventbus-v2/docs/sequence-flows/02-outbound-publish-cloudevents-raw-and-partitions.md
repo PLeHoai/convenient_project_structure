@@ -10,7 +10,7 @@ sequenceDiagram
     participant SVC as Domain Service
     participant SUB as CvpEventBusSubjects
     participant PUB as NatsEventPublisher
-    participant FAC as CloudEventFactory
+    participant FAC as CvpCloudEventFactory
     participant SER as CompositeEventSerializer
     participant CODEC as NatsCloudEventCodec
     participant NATS as NATS Core / JetStream
@@ -28,12 +28,12 @@ sequenceDiagram
         Note right of SER: ProtobufEventSerializer uses cvp-proto<br/>generated from root ./proto/ (application/protobuf)
         SER-->>FAC: CloudEventData + dataschema URN
         FAC-->>PUB: CloudEvent (specversion=1.0, id, source, time)
-        PUB->>CODEC: encode(natsSubject, cloudEvent, ContentMode)
+        PUB->>CODEC: encode(natsSubject, cloudEvent, CvpContentMode)
         CODEC-->>PUB: NatsMessage (ce-* headers + Nats-Msg-Id + bytes)
     else RawEvent Publish (Zero CloudEvents Overhead)
         SVC->>PUB: publishRawDurable(subject, RawEvent(eventId, bytes))
         PUB->>CODEC: encodeRaw(natsSubject, rawEvent)
-        CODEC-->>PUB: NatsMessage (cvp-event-id + Nats-Msg-Id + raw bytes)
+        CODEC-->>PUB: NatsMessage (x-cvp-event-id + Nats-Msg-Id + raw bytes)
     end
 
     alt Durable Publish (JetStream)

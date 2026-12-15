@@ -4,7 +4,7 @@ cvp:
     enabled: true
     cloudevents:
       source: urn:convpack:order-service
-      content-mode: BINARY # BINARY (default) or STRUCTURED
+      cvp-content-mode: BINARY # BINARY (default) or STRUCTURED
     idempotency:
       type: IN_MEMORY # IN_MEMORY (default), NATS_KV, or REDIS (automatically overridden by any CvpEventBusIdempotencyCustomStore bean)
       default-ttl: 24h

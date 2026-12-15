@@ -67,7 +67,7 @@ import java.util.function.Supplier;
 public class CvpEventBusV2AutoConfiguration {
 
     // -------------------------------------------------------------------------
-    // Serialization & CloudEventFactory
+    // Serialization & CvpCloudEventFactory
     // -------------------------------------------------------------------------
 
     @Bean

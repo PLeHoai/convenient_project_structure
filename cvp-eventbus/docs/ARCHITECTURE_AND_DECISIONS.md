@@ -35,7 +35,7 @@ flowchart TB
 | Layer | Core Types | Responsibility |
 | --- | --- | --- |
 | Public API (`api`) | `EventPublisher`, `EventHandler`, `DurableEventHandler`, `TypedEventHandler<T>`, `DurableTypedCvpEventHandler<T>`, `AckContext`, `CvpHandlerConfigCustomizer` | Exposes CloudEvents v1.0 directly with explicit per-message `AckContext` (`ack`, `nack`, `inProgress`, `term`). |
-| Serialization (`serializer`) | `ProtobufEventSerializer`, `JsonEventSerializer`, `CompositeEventSerializer`, `CvpCloudEventFactory` | Deserializes `CloudEventData` into typed Protobuf messages or Jackson 3 POJOs/records. |
+| Serialization (`serializer`) | `ProtobufEventSerializer`, `JsonEventSerializer`, `CompositeEventSerializer`, `CloudEventFactory` | Deserializes `CloudEventData` into typed Protobuf messages or Jackson 3 POJOs/records. |
 | NATS Adapter (`broker.nats`) | `NatsEventPublisher`, `NatsEventConsumerContainer`, `NatsHandlerConfigCustomizer`, `NatsCloudEventCodec` | Bridges `CvpEventBusSubject` to NATS Core and JetStream pull consumers with explicit ack semantics. |
 | Auto-Configuration (`autoconfigure`) | `EventBusAutoConfiguration`, `EventBusProperties`, `EventHandlerRegistrar` | Wires serializers, broker containers, and Spring `SmartLifecycle` startup/drain. |
 

@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import { Check, Copy } from 'lucide-react';
-import type { ContentModeType, IdempotencyStoreChoice } from '../types';
+import { generateV2SpringYaml } from '../lib/v2Codegen';
+import type { CvpContentModeType, IdempotencyStoreChoice } from '../types';
 
 export function SpringYamlView() {
   const [sourceUri, setSourceUri] = useState<string>('urn:convpack:order-service');
-  const [contentMode, setContentMode] = useState<ContentModeType>('BINARY');
+  const [cvpContentMode, setCvpContentMode] = useState<CvpContentModeType>('BINARY');
   const [idempotencyType, setIdempotencyType] = useState<IdempotencyStoreChoice>('NATS_KV');
   const [idempotencyTtl, setIdempotencyTtl] = useState<string>('24h');
   const [natsKvBucket, setNatsKvBucket] = useState<string>('cvp_eventbus_idempotency');
@@ -18,50 +19,39 @@ export function SpringYamlView() {
   const [drainSeconds, setDrainSeconds] = useState<number>(15);
   const [copied, setCopied] = useState<boolean>(false);
 
-  const yamlOutput = useMemo(() => {
-    return `cvp:
-  eventbus:
-    enabled: true
-    cloudevents:
-      source: ${sourceUri}
-      content-mode: ${contentMode}
-    idempotency:
-      # IN_MEMORY (default) | NATS_KV | REDIS (overridden by CvpEventBusIdempotencyCustomStore)
-      type: ${idempotencyType}
-      default-ttl: ${idempotencyTtl}
-      nats-kv-bucket: ${natsKvBucket}
-      redis-key-prefix: ${redisKeyPrefix}
-    nats:
-      enabled: true
-      servers:
-        - ${natsUrl}
-      connection-name: ${connectionName}
-      connection-timeout: 10s
-      reconnect-wait: 2s
-      max-reconnects: -1
-      default-stream-storage-type: ${storageType}
-      ack-wait: ${ackWaitSeconds}s
-      nak-delay: ${nakDelaySeconds}s
-      fetch-timeout: 500ms
-      batch-window: 50ms
-      heartbeat-interval: ${heartbeatSeconds}s
-      consumer-regen-backoff: 500ms
-      shutdown-drain-timeout: ${drainSeconds}s`;
-  }, [
-    sourceUri,
-    contentMode,
-    idempotencyType,
-    idempotencyTtl,
-    natsKvBucket,
-    redisKeyPrefix,
-    natsUrl,
-    connectionName,
-    storageType,
-    ackWaitSeconds,
-    nakDelaySeconds,
-    heartbeatSeconds,
-    drainSeconds,
-  ]);
+  const yamlOutput = useMemo(
+    () =>
+      generateV2SpringYaml({
+        sourceUri,
+        cvpContentMode,
+        idempotencyType,
+        idempotencyTtl,
+        natsKvBucket,
+        redisKeyPrefix,
+        natsUrl,
+        connectionName,
+        storageType,
+        ackWaitSeconds,
+        nakDelaySeconds,
+        heartbeatSeconds,
+        drainSeconds,
+      }),
+    [
+      sourceUri,
+      cvpContentMode,
+      idempotencyType,
+      idempotencyTtl,
+      natsKvBucket,
+      redisKeyPrefix,
+      natsUrl,
+      connectionName,
+      storageType,
+      ackWaitSeconds,
+      nakDelaySeconds,
+      heartbeatSeconds,
+      drainSeconds,
+    ]
+  );
 
   const handleCopy = async () => {
     await navigator.clipboard.writeText(yamlOutput);
@@ -98,15 +88,17 @@ export function SpringYamlView() {
           </div>
 
           <div>
-            <span className="block text-xs font-medium text-slate-700 mb-1.5">Content Mode</span>
+            <span className="block text-xs font-medium text-slate-700 mb-1.5">
+              Content Mode (CvpContentMode)
+            </span>
             <div className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1">
               {(['BINARY', 'STRUCTURED'] as const).map((m) => (
                 <button
                   key={m}
                   type="button"
-                  onClick={() => setContentMode(m)}
+                  onClick={() => setCvpContentMode(m)}
                   className={`py-1.5 text-xs font-medium rounded-md transition-colors ${
-                    contentMode === m
+                    cvpContentMode === m
                       ? 'bg-white text-slate-900 shadow-xs'
                       : 'text-slate-600 hover:text-slate-900'
                   }`}

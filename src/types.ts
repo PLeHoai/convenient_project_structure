@@ -89,8 +89,9 @@ export type ActiveView =
   | 'wire'
   | 'yaml';
 
-export type BrokerType = 'NATS' | 'KAFKA' | 'CONSOLE';
-export type ContentModeType = 'BINARY' | 'STRUCTURED';
+export type BrokerType = 'NATS' | 'KAFKA' | 'RABBITMQ';
+export type CvpContentModeType = 'BINARY' | 'STRUCTURED';
+export type ContentModeType = CvpContentModeType;
 export type SerializerChoice = 'PROTOBUF' | 'JSON';
 export type WireModeChoice = 'BINARY' | 'STRUCTURED' | 'RAW';
 export type IdempotencyStoreChoice = 'IN_MEMORY' | 'NATS_KV' | 'REDIS';
