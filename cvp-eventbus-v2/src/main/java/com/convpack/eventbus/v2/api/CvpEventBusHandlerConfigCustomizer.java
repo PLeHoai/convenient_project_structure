@@ -26,7 +26,7 @@ public interface CvpEventBusHandlerConfigCustomizer {
     /**
      * Optional startup validation hook invoked by {@code HandlerContractValidator} prior to
      * consumer provisioning. Implementations should throw {@link IllegalArgumentException}
-     * (or {@link com.convpack.eventbus.v2.api.exception.InvalidEventHandlerException}) when
+     * (or {@link com.convpack.eventbus.v2.api.exception.CvpInvalidEventHandlerException}) when
      * any configured property violates broker or EventBus invariants.
      */
     default void validate() {

@@ -5,7 +5,7 @@ import com.convpack.eventbus.v2.api.CvpEventBusHandlerConfigCustomizer;
 import com.convpack.eventbus.v2.api.CvpEventBusSubject;
 import com.convpack.eventbus.v2.api.CvpEventBusSubjects;
 import com.convpack.eventbus.v2.api.CvpEventHandler;
-import com.convpack.eventbus.v2.api.exception.InvalidEventHandlerException;
+import com.convpack.eventbus.v2.api.exception.CvpInvalidEventHandlerException;
 import com.convpack.eventbus.v2.validation.HandlerContractValidator;
 import io.cloudevents.CloudEvent;
 import io.nats.client.api.AckPolicy;
@@ -136,7 +136,7 @@ class CvpNatsHandlerConfigCustomizerTest {
         };
 
         assertThatThrownBy(() -> HandlerContractValidator.validate(mismatchedHandler))
-                .isInstanceOf(InvalidEventHandlerException.class)
+                .isInstanceOf(CvpInvalidEventHandlerException.class)
                 .hasMessageContaining("KAFKA");
     }
 

@@ -12,29 +12,30 @@ interface ArchitectureViewProps {
 }
 
 function renderInlineCode(text: string) {
-  const parts = text.split(/(`[^`]+`)/g);
-  return parts.map((part, idx) => {
-    if (part.startsWith('`') && part.endsWith('`')) {
-      return (
-        <code
-          key={idx}
-          className="rounded bg-slate-100 px-1 py-0.5 text-[11px] font-mono text-slate-900"
-        >
-          {part.slice(1, -1)}
-        </code>
-      );
-    }
-    const boldParts = part.split(/(\*\*[^*]+\*\*)/g);
-    return boldParts.map((bp, bIdx) => {
-      if (bp.startsWith('**') && bp.endsWith('**')) {
+  const boldParts = text.split(/(\*\*[\s\S]+?\*\*)/g);
+  return boldParts.map((bp, bIdx) => {
+    const isBold = bp.startsWith('**') && bp.endsWith('**') && bp.length > 4;
+    const inner = isBold ? bp.slice(2, -2) : bp;
+    const codeParts = inner.split(/(`[^`]+`)/g).map((part, idx) => {
+      if (part.startsWith('`') && part.endsWith('`')) {
         return (
-          <strong key={`${idx}-${bIdx}`} className="font-semibold text-slate-900">
-            {bp.slice(2, -2)}
-          </strong>
+          <code
+            key={`${bIdx}-${idx}`}
+            className="rounded bg-slate-100 px-1 py-0.5 text-[11px] font-mono text-slate-900"
+          >
+            {part.slice(1, -1)}
+          </code>
         );
       }
-      return <span key={`${idx}-${bIdx}`}>{bp}</span>;
+      return <span key={`${bIdx}-${idx}`}>{part}</span>;
     });
+    return isBold ? (
+      <strong key={bIdx} className="font-semibold text-slate-900">
+        {codeParts}
+      </strong>
+    ) : (
+      <span key={bIdx}>{codeParts}</span>
+    );
   });
 }
 
@@ -245,6 +246,51 @@ export function ArchitectureView({ version, onVersionChange }: ArchitectureViewP
         </div>
       ) : (
         <>
+          {/* Broker Tech Stack Support */}
+          {doc.brokerSupportTable && (
+            <section aria-labelledby="broker-support-heading" className="rounded-lg border border-slate-200 bg-white overflow-hidden">
+              <div
+                id="broker-support-heading"
+                className="border-b border-slate-200 bg-slate-50 px-5 py-2.5 text-xs font-semibold text-slate-800"
+              >
+                {doc.brokerSupportTable.title}
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-xs font-medium text-slate-500">
+                      {doc.brokerSupportTable.headers.map((header) => (
+                        <th key={header} className="py-2.5 px-5 whitespace-nowrap">
+                          {renderInlineCode(header)}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-xs">
+                    {doc.brokerSupportTable.rows.map((row, rowIdx) => (
+                      <tr key={rowIdx} className="hover:bg-slate-50 transition-colors align-top">
+                        {row.map((cell, cellIdx) => (
+                          <td
+                            key={cellIdx}
+                            className={`py-2.5 px-5 leading-relaxed ${
+                              cellIdx === 0
+                                ? 'font-medium text-slate-900 whitespace-nowrap'
+                                : cellIdx === 1
+                                  ? 'text-slate-700 whitespace-nowrap'
+                                  : 'text-slate-600'
+                            }`}
+                          >
+                            {renderInlineCode(cell)}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+
           {/* System Architecture Blueprint */}
           <section aria-labelledby="arch-blueprint-heading" className="space-y-4">
             <div className="rounded-lg border border-slate-200 bg-white overflow-hidden">
@@ -370,7 +416,7 @@ export function ArchitectureView({ version, onVersionChange }: ArchitectureViewP
                           <tr className="border-b border-slate-200 text-xs font-medium text-slate-500">
                             {table.headers.map((header) => (
                               <th key={header} className="py-2.5 px-5 whitespace-nowrap">
-                                {header}
+                                {renderInlineCode(header)}
                               </th>
                             ))}
                           </tr>

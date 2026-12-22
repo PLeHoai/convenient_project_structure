@@ -1,7 +1,7 @@
 package com.convpack.eventbus.v2.serializer;
 
 import com.convpack.eventbus.v2.api.EventSerializer;
-import com.convpack.eventbus.v2.api.exception.EventSerializationException;
+import com.convpack.eventbus.v2.api.exception.CvpEventSerializationException;
 import com.google.protobuf.MessageLite;
 import io.cloudevents.CloudEvent;
 import io.cloudevents.CloudEventData;
@@ -70,7 +70,7 @@ public final class JsonEventSerializer implements EventSerializer {
         try {
             return BytesCloudEventData.wrap(objectMapper.writeValueAsBytes(payload));
         } catch (JacksonException ex) {
-            throw new EventSerializationException(
+            throw new CvpEventSerializationException(
                     "Failed to serialize JSON payload of type " + payload.getClass().getName(), ex);
         }
     }
@@ -81,16 +81,16 @@ public final class JsonEventSerializer implements EventSerializer {
         Objects.requireNonNull(targetType, "targetType must not be null");
         CloudEventData data = event.getData();
         if (data == null) {
-            throw new EventSerializationException(
+            throw new CvpEventSerializationException(
                     "CloudEvent '" + event.getId() + "' has no data payload for target type " + targetType.getName());
         }
         try {
             return objectMapper.readValue(data.toBytes(), targetType);
         } catch (JacksonException jEx) {
-            throw new EventSerializationException(
+            throw new CvpEventSerializationException(
                     "Failed to deserialize JSON CloudEvent '" + event.getId() + "' into " + targetType.getName(), jEx);
         } catch (RuntimeException ex) {
-            throw new EventSerializationException(
+            throw new CvpEventSerializationException(
                     "Failed to deserialize JSON CloudEvent: runtime exception '" + event.getId() + "' into " + targetType.getName(), ex);
         }
     }
@@ -101,7 +101,7 @@ public final class JsonEventSerializer implements EventSerializer {
         try {
             return structuredFormat.serialize(event);
         } catch (RuntimeException ex) {
-            throw new EventSerializationException(
+            throw new CvpEventSerializationException(
                     "Failed to serialize CloudEvent '" + event.getId() + "' in structured JSON mode", ex);
         }
     }
@@ -112,7 +112,7 @@ public final class JsonEventSerializer implements EventSerializer {
         try {
             return structuredFormat.deserialize(bytes);
         } catch (RuntimeException ex) {
-            throw new EventSerializationException("Failed to deserialize structured JSON CloudEvent", ex);
+            throw new CvpEventSerializationException("Failed to deserialize structured JSON CloudEvent", ex);
         }
     }
 

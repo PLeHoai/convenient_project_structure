@@ -5,8 +5,8 @@ import com.convpack.eventbus.v2.api.CvpEventBusDurableStreamInitializer;
 import com.convpack.eventbus.v2.api.CvpEventBusStreamConfigCustomizer;
 import com.convpack.eventbus.v2.api.CvpEventBusStreamInitializerManager;
 import com.convpack.eventbus.v2.api.CvpEventBusSubject;
-import com.convpack.eventbus.v2.api.exception.EventBusException;
-import com.convpack.eventbus.v2.api.exception.InvalidEventHandlerException;
+import com.convpack.eventbus.v2.api.exception.CvpEventBusException;
+import com.convpack.eventbus.v2.api.exception.CvpInvalidEventHandlerException;
 import io.nats.client.Connection;
 import io.nats.client.JetStreamApiException;
 import io.nats.client.JetStreamManagement;
@@ -75,7 +75,7 @@ public final class CvpNatsStreamInitializerManager implements CvpEventBusStreamI
             log.info("Initialized {} NATS JetStream durable stream(s) via CvpNatsStreamInitializerManager",
                     matching.size());
         } catch (IOException ex) {
-            throw new EventBusException("Failed to obtain JetStreamManagement for stream initialization", ex);
+            throw new CvpEventBusException("Failed to obtain JetStreamManagement for stream initialization", ex);
         } finally {
             lock.unlock();
         }
@@ -107,7 +107,7 @@ public final class CvpNatsStreamInitializerManager implements CvpEventBusStreamI
                     streamName, initializer.getClass().getSimpleName(), mergedSubjects);
         } catch (JetStreamApiException ex) {
             if (ex.getApiErrorCode() != STREAM_NOT_FOUND_ERR_CODE) {
-                throw new EventBusException(
+                throw new CvpEventBusException(
                         "Failed to inspect or update JetStream stream '" + streamName + "'", ex);
             }
             StreamConfiguration created = customizer != null
@@ -123,18 +123,18 @@ public final class CvpNatsStreamInitializerManager implements CvpEventBusStreamI
                         streamName, initializer.getClass().getSimpleName(),
                         created.getStorageType(), declaredSubjects);
             } catch (IOException | JetStreamApiException createEx) {
-                throw new EventBusException(
+                throw new CvpEventBusException(
                         "Failed to create JetStream stream '" + streamName + "'", createEx);
             }
         } catch (IOException ex) {
-            throw new EventBusException("I/O error initializing JetStream stream '" + streamName + "'", ex);
+            throw new CvpEventBusException("I/O error initializing JetStream stream '" + streamName + "'", ex);
         }
     }
 
     static String validateAndTrimStreamName(CvpEventBusDurableStreamInitializer initializer) {
         String streamName = initializer.streamName();
         if (streamName == null || streamName.isBlank()) {
-            throw new InvalidEventHandlerException(
+            throw new CvpInvalidEventHandlerException(
                     "Stream initializer " + initializer.getClass().getName()
                             + " must return a non-blank streamName()");
         }
@@ -150,12 +150,12 @@ public final class CvpNatsStreamInitializerManager implements CvpEventBusStreamI
             return null;
         }
         if (raw.brokerType() != CvpBrokerType.NATS) {
-            throw new InvalidEventHandlerException(
+            throw new CvpInvalidEventHandlerException(
                     "Stream initializer '" + streamName + "' declared brokerType=NATS but returned customizer for "
                             + raw.brokerType());
         }
         if (!(raw instanceof CvpNatsStreamConfigCustomizer natsCustomizer)) {
-            throw new InvalidEventHandlerException(
+            throw new CvpInvalidEventHandlerException(
                     "Stream initializer '" + streamName
                             + "' must return CvpNatsStreamConfigCustomizer for brokerType=NATS, got "
                             + raw.getClass().getName());
@@ -171,13 +171,13 @@ public final class CvpNatsStreamInitializerManager implements CvpEventBusStreamI
     ) {
         List<CvpEventBusSubject> subjects = initializer.subjects();
         if (subjects == null || subjects.isEmpty()) {
-            throw new InvalidEventHandlerException(
+            throw new CvpInvalidEventHandlerException(
                     "Stream initializer '" + streamName + "' must declare at least one CvpEventBusSubject");
         }
         Set<String> resolved = new LinkedHashSet<>();
         for (CvpEventBusSubject subject : subjects) {
             if (subject == null) {
-                throw new InvalidEventHandlerException(
+                throw new CvpInvalidEventHandlerException(
                         "Stream initializer '" + streamName + "' contains a null CvpEventBusSubject");
             }
             resolved.add(NatsSubjectMapper.toSubscribeSubject(subject));

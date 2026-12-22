@@ -88,7 +88,7 @@ export function parseSequenceMarkdown(
   const title = numMatch ? numMatch[2].trim() : fullTitle;
 
   const afterTitle = content.slice((titleMatch.index ?? 0) + titleMatch[0].length);
-  const summarySection = afterTitle.split(/\n##\s+/)[0].trim();
+  const summarySection = afterTitle.split(/\n#{2,3}\s+/)[0].trim();
   const summary = summarySection.replace(/\s+/g, ' ');
 
   const layers: SequenceDiagramLayer[] = [];
@@ -140,7 +140,21 @@ export function parseArchitectureMarkdown(
 
   const title = titleMatch[1].trim();
   const afterTitle = content.slice((titleMatch.index ?? 0) + titleMatch[0].length);
-  const summary = afterTitle.split(/\n##\s+/)[0].trim().replace(/\s+/g, ' ');
+  const introBlock = afterTitle.split(/\n##\s+/)[0];
+  const summary = introBlock.split(/\n###\s+/)[0].trim().replace(/\s+/g, ' ');
+
+  let brokerSupportTable: DataStrategyTable | undefined;
+  const brokerSubMatch = introBlock.match(/###\s+([^\n]+)\n([\s\S]*?)(?=\n###\s+|(?![\s\S]))/);
+  if (brokerSubMatch) {
+    const parsedBroker = parseMarkdownTable(brokerSubMatch[2]);
+    if (parsedBroker && parsedBroker.rows.length > 0) {
+      brokerSupportTable = {
+        title: brokerSubMatch[1].trim(),
+        headers: parsedBroker.headers,
+        rows: parsedBroker.rows,
+      };
+    }
+  }
 
   const sysArchSection = extractH2Section(content, 'System Architecture');
   const mermaidMatch = sysArchSection.match(/```mermaid\s*\n([\s\S]*?)```/);
@@ -215,6 +229,7 @@ export function parseArchitectureMarkdown(
     version,
     title,
     summary,
+    ...(brokerSupportTable ? { brokerSupportTable } : {}),
     mermaid,
     layers,
     dataStrategyTables,

@@ -5,13 +5,13 @@ package com.convpack.eventbus.v2.api.exception;
  * that should NOT be retried; durable consumer managers immediately route affected
  * messages to the DLQ and call {@code term()}.
  */
-public class NonRetryableEventException extends EventBusException {
+public class CvpNonRetryableEventException extends CvpEventBusException {
 
-    public NonRetryableEventException(String message) {
+    public CvpNonRetryableEventException(String message) {
         super(message);
     }
 
-    public NonRetryableEventException(String message, Throwable cause) {
+    public CvpNonRetryableEventException(String message, Throwable cause) {
         super(message, cause);
     }
 }

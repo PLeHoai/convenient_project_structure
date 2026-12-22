@@ -1,7 +1,7 @@
 package com.convpack.eventbus.v2.serializer;
 
 import com.convpack.eventbus.v2.api.EventSerializer;
-import com.convpack.eventbus.v2.api.exception.EventSerializationException;
+import com.convpack.eventbus.v2.api.exception.CvpEventSerializationException;
 import com.convpack.proto.ProtoCodec;
 import com.convpack.proto.ProtoSchemaResolver;
 import com.convpack.proto.ProtoSerializationException;
@@ -22,7 +22,7 @@ import java.util.Optional;
  *
  * <p>Supports Binary Mode ({@code application/protobuf}) with automatic {@code dataschema}
  * URI resolution and Structured Mode ({@code application/cloudevents+protobuf}).
- * Malformed Protobuf bytes always throw {@link EventSerializationException} (non-retryable poison pill).
+ * Malformed Protobuf bytes always throw {@link CvpEventSerializationException} (non-retryable poison pill).
  */
 public final class ProtobufEventSerializer implements EventSerializer {
 
@@ -76,18 +76,18 @@ public final class ProtobufEventSerializer implements EventSerializer {
     public CloudEventData serializeData(Object payload) {
         Objects.requireNonNull(payload, "payload must not be null");
         if (!(payload instanceof MessageLite messageLite)) {
-            throw new EventSerializationException(
+            throw new CvpEventSerializationException(
                     "ProtobufEventSerializer requires a Protobuf MessageLite payload, got " + payload.getClass().getName());
         }
         try {
             return BytesCloudEventData.wrap(protoCodec.toBytes(messageLite));
         } catch (ProtoSerializationException protoEx) {
-            throw new EventSerializationException(
+            throw new CvpEventSerializationException(
                     "Failed to serialize Protobuf payload of type " + payload.getClass().getName(), protoEx);
         }
         catch (RuntimeException rEx)
         {
-            throw new EventSerializationException(
+            throw new CvpEventSerializationException(
                     "Failed to serialize payload: runtime exception " + payload.getClass().getName(), rEx);
         }
     }
@@ -98,24 +98,24 @@ public final class ProtobufEventSerializer implements EventSerializer {
         Objects.requireNonNull(event, "event must not be null");
         Objects.requireNonNull(targetType, "targetType must not be null");
         if (!MessageLite.class.isAssignableFrom(targetType)) {
-            throw new EventSerializationException(
+            throw new CvpEventSerializationException(
                     "Target type " + targetType.getName() + " does not implement Protobuf MessageLite");
         }
         CloudEventData data = event.getData();
         if (data == null) {
-            throw new EventSerializationException(
+            throw new CvpEventSerializationException(
                     "CloudEvent '" + event.getId() + "' has no data payload for Protobuf type " + targetType.getName());
         }
         try {
             Class<? extends MessageLite> protoClass = (Class<? extends MessageLite>) targetType;
             return (T) protoCodec.fromBytes(data.toBytes(), protoClass);
         } catch (ProtoSerializationException protoEx) {
-            throw new EventSerializationException(
+            throw new CvpEventSerializationException(
                     "Failed to deserialize Protobuf CloudEvent '" + event.getId() + "' into " + targetType.getName(), protoEx);
         }
         catch (RuntimeException rEx)
         {
-            throw new EventSerializationException(
+            throw new CvpEventSerializationException(
                     "Failed to deserialize Protobuf payload: runtime exception " + event.getId(), rEx);
         }
     }
@@ -126,7 +126,7 @@ public final class ProtobufEventSerializer implements EventSerializer {
         try {
             return structuredFormat.serialize(event);
         } catch (RuntimeException ex) {
-            throw new EventSerializationException(
+            throw new CvpEventSerializationException(
                     "Failed to serialize CloudEvent '" + event.getId() + "' in structured Protobuf mode", ex);
         }
     }
@@ -137,7 +137,7 @@ public final class ProtobufEventSerializer implements EventSerializer {
         try {
             return structuredFormat.deserialize(bytes);
         } catch (RuntimeException ex) {
-            throw new EventSerializationException("Failed to deserialize structured Protobuf CloudEvent", ex);
+            throw new CvpEventSerializationException("Failed to deserialize structured Protobuf CloudEvent", ex);
         }
     }
 

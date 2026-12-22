@@ -2,7 +2,7 @@ package com.convpack.eventbus.v2.serializer;
 
 import com.convpack.eventbus.v2.api.CvpCloudEventFactory;
 import com.convpack.eventbus.v2.api.EventSerializer;
-import com.convpack.eventbus.v2.api.exception.EventSerializationException;
+import com.convpack.eventbus.v2.api.exception.CvpEventSerializationException;
 import io.cloudevents.CloudEvent;
 import io.cloudevents.CloudEventData;
 
@@ -34,7 +34,7 @@ public final class CompositeEventSerializer implements EventSerializer, CvpCloud
                 }
             }
         }
-        throw new EventSerializationException("No EventSerializer registered for content type '" + contentType + "'");
+        throw new CvpEventSerializationException("No EventSerializer registered for content type '" + contentType + "'");
     }
 
     public EventSerializer resolveByPayloadType(Class<?> payloadType) {
@@ -44,7 +44,7 @@ public final class CompositeEventSerializer implements EventSerializer, CvpCloud
                 return delegate;
             }
         }
-        throw new EventSerializationException("No EventSerializer registered for payload type " + payloadType.getName());
+        throw new CvpEventSerializationException("No EventSerializer registered for payload type " + payloadType.getName());
     }
 
     public EventSerializer resolveStructuredSerializer(CloudEvent event) {

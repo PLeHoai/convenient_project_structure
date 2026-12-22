@@ -8,7 +8,7 @@ import com.convpack.eventbus.v2.api.CvpEventBusSubject;
 import com.convpack.eventbus.v2.api.CvpEventBusSubjects;
 import com.convpack.eventbus.v2.api.CvpEventHandler;
 import com.convpack.eventbus.v2.api.EventConsumerManager;
-import com.convpack.eventbus.v2.api.exception.InvalidEventHandlerException;
+import com.convpack.eventbus.v2.api.exception.CvpInvalidEventHandlerException;
 import com.convpack.eventbus.v2.autoconfigure.CvpEventBusV2Lifecycle;
 import com.convpack.eventbus.v2.validation.HandlerContractValidator;
 import io.cloudevents.CloudEvent;
@@ -325,7 +325,7 @@ class CvpNatsStreamInitializerManagerTest {
         };
 
         assertThatThrownBy(() -> HandlerContractValidator.validateStreamInitializer(blankStream))
-                .isInstanceOf(InvalidEventHandlerException.class)
+                .isInstanceOf(CvpInvalidEventHandlerException.class)
                 .hasMessageContaining("streamName");
     }
 }

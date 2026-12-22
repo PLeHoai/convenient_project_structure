@@ -5,7 +5,7 @@ import com.convpack.eventbus.v2.api.CvpEventBusSubject;
 import com.convpack.eventbus.v2.api.CvpEventBusSubjects;
 import com.convpack.eventbus.v2.api.CvpEventHandler;
 import com.convpack.eventbus.v2.api.RawEvent;
-import com.convpack.eventbus.v2.api.exception.InvalidEventHandlerException;
+import com.convpack.eventbus.v2.api.exception.CvpInvalidEventHandlerException;
 import io.cloudevents.CloudEvent;
 import org.junit.jupiter.api.Test;
 
@@ -69,7 +69,7 @@ class HandlerContractValidatorTest {
     }
 
     @Test
-    void cloudEventHandlerWithoutHandleOverrideThrowsInvalidEventHandlerException() {
+    void cloudEventHandlerWithoutHandleOverrideThrowsCvpInvalidEventHandlerException() {
         CvpEventHandler broken = new CvpEventHandler() {
             @Override
             public CvpBrokerType handlerType() {
@@ -88,13 +88,13 @@ class HandlerContractValidatorTest {
         };
 
         assertThatThrownBy(() -> HandlerContractValidator.validate(broken))
-                .isInstanceOf(InvalidEventHandlerException.class)
+                .isInstanceOf(CvpInvalidEventHandlerException.class)
                 .hasMessageContaining("useCloudEvent()=true")
                 .hasMessageContaining("handle(List<CloudEvent>)");
     }
 
     @Test
-    void rawEventHandlerWithoutHandleRawOverrideThrowsInvalidEventHandlerException() {
+    void rawEventHandlerWithoutHandleRawOverrideThrowsCvpInvalidEventHandlerException() {
         CvpEventHandler broken = new CvpEventHandler() {
             @Override
             public CvpBrokerType handlerType() {
@@ -118,7 +118,7 @@ class HandlerContractValidatorTest {
         };
 
         assertThatThrownBy(() -> HandlerContractValidator.validate(broken))
-                .isInstanceOf(InvalidEventHandlerException.class)
+                .isInstanceOf(CvpInvalidEventHandlerException.class)
                 .hasMessageContaining("useCloudEvent()=false")
                 .hasMessageContaining("handleRaw(List<RawEvent>)");
     }
@@ -148,7 +148,7 @@ class HandlerContractValidatorTest {
         };
 
         assertThatThrownBy(() -> HandlerContractValidator.validate(badMaxDeliver))
-                .isInstanceOf(InvalidEventHandlerException.class)
+                .isInstanceOf(CvpInvalidEventHandlerException.class)
                 .hasMessageContaining("maxDeliver");
 
         CvpEventHandler negativeDelay = new CvpEventHandler() {
@@ -174,7 +174,7 @@ class HandlerContractValidatorTest {
         };
 
         assertThatThrownBy(() -> HandlerContractValidator.validate(negativeDelay))
-                .isInstanceOf(InvalidEventHandlerException.class)
+                .isInstanceOf(CvpInvalidEventHandlerException.class)
                 .hasMessageContaining("consumeDelay");
     }
 }

@@ -50,6 +50,6 @@ sequenceDiagram
 
 | Layer | Java Classes | Key Responsibility |
 | --- | --- | --- |
-| Typed Subject Registry | `CvpEventBusSubject`, `CvpEventBusSubjectPrefix`, `CvpEventBusSubjects`, `NatsSubjectMapper` | Enforces structured subject tokens, forbids publish wildcards, and computes deterministic `<subject>.partition.<index>` destinations. |
-| Event Factory & Codecs | `CvpCloudEventFactory`, `CompositeEventSerializer`, `ProtobufEventSerializer`, `JsonEventSerializer` | Auto-populates CloudEvents v1.0 attributes (`id`, `source`, `time`) and serializes root `./proto/` Protobuf messages or Jackson 3 JSON records. |
-| Wire Transport | `NatsCloudEventCodec`, `NatsEventPublisher`, `PublishResult` | Encodes Binary (`ce-*` headers) or Structured (`application/cloudevents+*`) CloudEvents and `RawEvent` frames, stamping `Nats-Msg-Id` for JetStream deduplication. |
+| Typed Subject Registry | `CvpEventBusSubject`, `CvpEventBusSubjectPrefix`, `CvpEventBusSubjects`, `NatsSubjectMapper` | Broker-agnostic typed subject tokens forbidding publish wildcards and computing deterministic `<subject>.partition.<index>` destinations (NATS adapter shown). |
+| Event Factory & Codecs | `CvpCloudEventFactory`, `CompositeEventSerializer`, `ProtobufEventSerializer`, `JsonEventSerializer`, `CvpEventSerializationException` | Auto-populates CloudEvents v1.0 attributes and serializes Protobuf/JSON payloads; throws `CvpEventSerializationException` synchronously before broker send on encoding errors. |
+| Wire Transport | `NatsCloudEventCodec`, `NatsEventPublisher`, `PublishResult`, `CvpEventBusException` | Encodes Binary (`ce-*` headers), Structured (`application/cloudevents+*`), or `RawEvent` frames; sync durable publish throws `CvpEventBusException` on I/O/JetStream errors and async durable publish completes the returned `CompletableFuture` exceptionally wrapped in `CvpEventBusException`. |

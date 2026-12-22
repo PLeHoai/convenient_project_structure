@@ -1,6 +1,14 @@
 # CVP EventBus v2 — Architecture, Data Strategy & Design Decisions
 
-Declarative, zero-boilerplate CloudEvents v1.0 and Raw-event messaging library for Java 21 and Spring Boot. Microservice teams declare business handlers and durable streams using strongly typed subjects and fluent customizer builders while `cvp-eventbus-v2` manages JetStream provisioning, pull batching, heartbeats, two-phase idempotency, user-finalized ack/nak, self-healing regeneration, and graceful shutdown behind the scenes.
+Declarative, zero-boilerplate CloudEvents v1.0 and Raw-event messaging library for Java 21 and Spring Boot. Its **shared core APIs and reliability contracts are broker-agnostic** (applicable to `NATS`, `KAFKA`, `RABBITMQ`, and future `CvpBrokerType` implementations — **not only NATS.io**). Microservice teams declare business handlers and durable topology using strongly typed subjects and fluent customizer builders while each broker module manages provisioning, batching, heartbeats, two-phase idempotency, user-finalized ack/nak, `Cvp*Exception` routing, self-healing, and graceful shutdown behind the scenes.
+
+### Broker Tech Stack Support
+
+| Broker (`CvpBrokerType`) | Status | Adapter Notes |
+| --- | --- | --- |
+| **NATS.io (`NATS`)** | **Implemented** | Core NATS (fire-and-forget) + JetStream Pull (durable), `jnats 2.27.0`, `CvpNatsHandlerConfigCustomizer`, `CvpNatsStreamConfigCustomizer`, `NatsKvIdempotencyStore` |
+| **Apache Kafka (`KAFKA`)** | **Planned — Not yet implemented** | Reserved enum value; future module will reuse all shared APIs, serializers, idempotency, and `Cvp*Exception` contracts with CloudEvents `ce_` headers |
+| **RabbitMQ (`RABBITMQ`)** | **Planned — Not yet implemented** | Reserved enum value; future module will reuse all shared APIs, serializers, idempotency, and `Cvp*Exception` contracts with AMQP `cloudEvents:` properties |
 
 ## System Architecture
 
@@ -78,6 +86,16 @@ flowchart TB
 | `AckPolicy` & Pull Mode | Always `AckPolicy.Explicit` on `NatsDurableEventConsumerManager` | Rejects `AckPolicy.None`, `AckPolicy.All`, and push-only `deliverSubject` / `deliverGroup` at startup. |
 | Subject Partitioning | `numberOfPartitions() == 1` → `<subject>`; `numberOfPartitions() > 1` → `<subject>.partition.<0..P-1>` | Auto-created for both publishers (`resolvePartitionForKey`) and durable/non-durable consumers; uncovered partition/DLQ subjects are auto-merged. |
 
+### Shared Exception Handling & Failure Classification (`Cvp*Exception`)
+
+| Exception | Extends | Shared Contract & NATS.io Runtime Behavior |
+| --- | --- | --- |
+| `CvpEventBusException` | `RuntimeException` | Infrastructure/broker failures (provisioning, sync/async durable publish errors, distributed idempotency store I/O). On durable/non-durable store I/O errors, escapes to worker loop with backoff and leaves messages unacked for `ackWait` redelivery. |
+| `CvpInvalidEventHandlerException` | `CvpEventBusException` | Fail-fast startup validation errors (invalid method overrides, bounds, or wrong broker customizer type). Aborts Spring `SmartLifecycle` startup before any worker starts. |
+| `CvpRetryableEventException` | `CvpEventBusException` | Transient processing failure carrying optional `Duration retryDelay`. Durable JetStream honors `nakWithDelay(delay)` up to `maxDeliver`, then DLQ + `term()`. Non-durable Core NATS logs and drops (`retryDelay` ignored). Idempotency stays `"0"`. |
+| `CvpNonRetryableEventException` | `CvpEventBusException` | Permanent business/poison-pill failure. Durable JetStream bypasses `maxDeliver`, routes the entire pending batch straight to `<subject>.dlq`, and calls `term()`. Non-durable Core NATS logs and drops. Idempotency stays `"0"`. |
+| `CvpEventSerializationException` | `CvpNonRetryableEventException` | Encode/decode failure treated as non-retryable across all brokers. On NATS.io durable consumers, pre-handler decode failures are isolated per message; throwing inside `handle(...)` / `handleRaw(...)` affects the entire pending batch. Idempotency stays `"0"`. |
+
 ## Key Architectural Decisions & Trade-Offs
 
 ### ADR-001: Declarative Handler & Stream Initializer Interfaces Over Imperative Wiring
@@ -125,9 +143,9 @@ flowchart TB
 ### ADR-007: User-Finalized Batch Ack/Nak & Registered `maxDeliver=3` → DLQ Routing
 **Category:** Reliability & Data
 **Status:** Accepted
-**Chosen Approach:** Let `handle(...)` / `handleRaw(...)` return `null` (ACK all), `List.of()` (NAK all for strict ordering), or a subset (partial ACK/NAK). Track broker `deliveredCount` against `maxDeliver` (default `3`), publish exhausted/poison messages to `<subject>.dlq` after stripping `Nats-Msg-Id`, and call `term()`.
-**Why:** Strict-order workflows and high-throughput partial-success workflows have fundamentally different failure semantics; delegating final ack selection to the return list keeps business code concise while stripping `Nats-Msg-Id` avoids silent JetStream deduplication of DLQ messages.
-**Alternatives Considered:** Exception-only retry control was rejected because throwing an exception cannot express partial batch success without awkward wrapper objects.
+**Chosen Approach:** Let `handle(...)` / `handleRaw(...)` return `null` (ACK all), `List.of()` (NAK all for strict ordering), or a subset (partial ACK/NAK), paired with the shared `Cvp*Exception` hierarchy (`CvpRetryableEventException` with optional `retryDelay`, `CvpNonRetryableEventException`, and subclass `CvpEventSerializationException`). Track broker `deliveredCount` against `maxDeliver` (default `3`), publish exhausted/poison messages to `<subject>.dlq` after stripping `Nats-Msg-Id`, and call `term()`.
+**Why:** Strict-order workflows and high-throughput partial-success workflows have fundamentally different failure semantics; delegating final ack selection to the return list keeps business code concise, typed `Cvp*Exception` classes standardize retry vs. poison-pill intent across all brokers, and stripping `Nats-Msg-Id` avoids silent JetStream deduplication of DLQ messages.
+**Alternatives Considered:** Exception-only retry control was rejected because throwing an exception cannot express partial batch success without awkward wrapper objects (and throwing inside a batch handler affects all pending items in the batch).
 
 ### ADR-008: Typed `CvpEventBusSubject` Registry, Root `./proto` Codegen & Docs-as-Source-of-Truth
 **Category:** Tooling & Docs

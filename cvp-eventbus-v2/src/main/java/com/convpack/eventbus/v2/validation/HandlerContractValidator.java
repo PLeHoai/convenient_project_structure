@@ -5,7 +5,7 @@ import com.convpack.eventbus.v2.api.CvpEventBusHandlerConfigCustomizer;
 import com.convpack.eventbus.v2.api.CvpEventBusStreamConfigCustomizer;
 import com.convpack.eventbus.v2.api.CvpEventBusSubject;
 import com.convpack.eventbus.v2.api.CvpEventHandler;
-import com.convpack.eventbus.v2.api.exception.InvalidEventHandlerException;
+import com.convpack.eventbus.v2.api.exception.CvpInvalidEventHandlerException;
 import org.springframework.util.ClassUtils;
 
 import java.lang.reflect.Method;
@@ -43,7 +43,7 @@ public final class HandlerContractValidator {
     }
 
     /**
-     * Validates a single {@link CvpEventHandler} instance, throwing {@link InvalidEventHandlerException}
+     * Validates a single {@link CvpEventHandler} instance, throwing {@link CvpInvalidEventHandlerException}
      * on any contract violation.
      *
      * @param handler handler bean to validate
@@ -54,37 +54,37 @@ public final class HandlerContractValidator {
         String name = targetClass.getName();
 
         if (handler.handlerType() == null) {
-            throw new InvalidEventHandlerException(
+            throw new CvpInvalidEventHandlerException(
                     "Handler " + name + " must return a non-null CvpBrokerType from handlerType()");
         }
         if (handler.subject() == null) {
-            throw new InvalidEventHandlerException(
+            throw new CvpInvalidEventHandlerException(
                     "Handler " + name + " must return a non-null CvpEventBusSubject from subject()");
         }
         if (handler.numberOfInstances() < 1) {
-            throw new InvalidEventHandlerException(
+            throw new CvpInvalidEventHandlerException(
                     "Handler " + name + " numberOfInstances() must be >= 1, got " + handler.numberOfInstances());
         }
         if (handler.batchSize() < 1) {
-            throw new InvalidEventHandlerException(
+            throw new CvpInvalidEventHandlerException(
                     "Handler " + name + " batchSize() must be >= 1, got " + handler.batchSize());
         }
         if (handler.numberOfPartitions() < 1) {
-            throw new InvalidEventHandlerException(
+            throw new CvpInvalidEventHandlerException(
                     "Handler " + name + " numberOfPartitions() must be >= 1, got " + handler.numberOfPartitions());
         }
         if (handler.maxDeliver() < 1) {
-            throw new InvalidEventHandlerException(
+            throw new CvpInvalidEventHandlerException(
                     "Handler " + name + " maxDeliver() must be >= 1, got " + handler.maxDeliver());
         }
         Duration consumeDelay = handler.consumeDelay();
         if (consumeDelay == null || consumeDelay.isNegative()) {
-            throw new InvalidEventHandlerException(
+            throw new CvpInvalidEventHandlerException(
                     "Handler " + name + " consumeDelay() must be non-null and non-negative, got " + consumeDelay);
         }
         Duration ttl = handler.idempotencyTtl();
         if (ttl == null || ttl.isZero() || ttl.isNegative()) {
-            throw new InvalidEventHandlerException(
+            throw new CvpInvalidEventHandlerException(
                     "Handler " + name + " idempotencyTtl() must be positive, got " + ttl);
         }
 
@@ -93,12 +93,12 @@ public final class HandlerContractValidator {
 
         if (handler.useCloudEvent()) {
             if (!overridesHandle) {
-                throw new InvalidEventHandlerException(
+                throw new CvpInvalidEventHandlerException(
                         "Handler " + name + " declares useCloudEvent()=true and MUST override handle(List<CloudEvent>)");
             }
         } else {
             if (!overridesHandleRaw) {
-                throw new InvalidEventHandlerException(
+                throw new CvpInvalidEventHandlerException(
                         "Handler " + name + " declares useCloudEvent()=false and MUST override handleRaw(List<RawEvent>)");
             }
         }
@@ -106,20 +106,20 @@ public final class HandlerContractValidator {
         CvpEventBusHandlerConfigCustomizer customizer = handler.configCustomizer();
         if (customizer != null) {
             if (customizer.brokerType() == null) {
-                throw new InvalidEventHandlerException(
+                throw new CvpInvalidEventHandlerException(
                         "Handler " + name + " configCustomizer() returned a null brokerType()");
             }
             if (customizer.brokerType() != handler.handlerType()) {
-                throw new InvalidEventHandlerException(
+                throw new CvpInvalidEventHandlerException(
                         "Handler " + name + " declares handlerType=" + handler.handlerType()
                                 + " but configCustomizer() targets " + customizer.brokerType());
             }
             try {
                 customizer.validate();
-            } catch (InvalidEventHandlerException ex) {
+            } catch (CvpInvalidEventHandlerException ex) {
                 throw ex;
             } catch (RuntimeException ex) {
-                throw new InvalidEventHandlerException(
+                throw new CvpInvalidEventHandlerException(
                         "Handler " + name + " configCustomizer() failed validation: " + ex.getMessage(), ex);
             }
         }
@@ -147,21 +147,21 @@ public final class HandlerContractValidator {
         String name = ClassUtils.getUserClass(initializer).getName();
 
         if (initializer.brokerType() == null) {
-            throw new InvalidEventHandlerException(
+            throw new CvpInvalidEventHandlerException(
                     "StreamInitializer " + name + " must return a non-null CvpBrokerType from brokerType()");
         }
         if (initializer.streamName() == null || initializer.streamName().isBlank()) {
-            throw new InvalidEventHandlerException(
+            throw new CvpInvalidEventHandlerException(
                     "StreamInitializer " + name + " must return a non-blank streamName()");
         }
         List<CvpEventBusSubject> subjects = initializer.subjects();
         if (subjects == null || subjects.isEmpty()) {
-            throw new InvalidEventHandlerException(
+            throw new CvpInvalidEventHandlerException(
                     "StreamInitializer " + name + " must return at least one CvpEventBusSubject");
         }
         for (CvpEventBusSubject subject : subjects) {
             if (subject == null) {
-                throw new InvalidEventHandlerException(
+                throw new CvpInvalidEventHandlerException(
                         "StreamInitializer " + name + " subjects() must not contain null entries");
             }
         }
@@ -169,20 +169,20 @@ public final class HandlerContractValidator {
         CvpEventBusStreamConfigCustomizer customizer = initializer.streamConfigCustomizer();
         if (customizer != null) {
             if (customizer.brokerType() == null) {
-                throw new InvalidEventHandlerException(
+                throw new CvpInvalidEventHandlerException(
                         "StreamInitializer " + name + " streamConfigCustomizer() returned a null brokerType()");
             }
             if (customizer.brokerType() != initializer.brokerType()) {
-                throw new InvalidEventHandlerException(
+                throw new CvpInvalidEventHandlerException(
                         "StreamInitializer " + name + " declares brokerType=" + initializer.brokerType()
                                 + " but streamConfigCustomizer() targets " + customizer.brokerType());
             }
             try {
                 customizer.validate();
-            } catch (InvalidEventHandlerException ex) {
+            } catch (CvpInvalidEventHandlerException ex) {
                 throw ex;
             } catch (RuntimeException ex) {
-                throw new InvalidEventHandlerException(
+                throw new CvpInvalidEventHandlerException(
                         "StreamInitializer " + name + " streamConfigCustomizer() failed validation: "
                                 + ex.getMessage(), ex);
             }
@@ -210,7 +210,7 @@ public final class HandlerContractValidator {
             Method method = targetClass.getMethod(methodName, List.class);
             return method.getDeclaringClass() != CvpEventHandler.class;
         } catch (NoSuchMethodException ex) {
-            throw new InvalidEventHandlerException(
+            throw new CvpInvalidEventHandlerException(
                     "Unable to inspect method '" + methodName + "(List)' on handler " + targetClass.getName(), ex);
         }
     }

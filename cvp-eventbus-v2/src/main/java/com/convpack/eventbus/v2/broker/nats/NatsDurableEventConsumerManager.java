@@ -7,11 +7,11 @@ import com.convpack.eventbus.v2.api.CvpEventBusSubjects;
 import com.convpack.eventbus.v2.api.CvpEventHandler;
 import com.convpack.eventbus.v2.api.EventConsumerManager;
 import com.convpack.eventbus.v2.api.RawEvent;
-import com.convpack.eventbus.v2.api.exception.EventBusException;
-import com.convpack.eventbus.v2.api.exception.EventSerializationException;
-import com.convpack.eventbus.v2.api.exception.InvalidEventHandlerException;
-import com.convpack.eventbus.v2.api.exception.NonRetryableEventException;
-import com.convpack.eventbus.v2.api.exception.RetryableEventException;
+import com.convpack.eventbus.v2.api.exception.CvpEventBusException;
+import com.convpack.eventbus.v2.api.exception.CvpEventSerializationException;
+import com.convpack.eventbus.v2.api.exception.CvpInvalidEventHandlerException;
+import com.convpack.eventbus.v2.api.exception.CvpNonRetryableEventException;
+import com.convpack.eventbus.v2.api.exception.CvpRetryableEventException;
 import com.convpack.eventbus.v2.idempotency.CvpEventBusIdempotencyStore;
 import com.convpack.eventbus.v2.idempotency.IdempotencyKeyBuilder;
 import com.convpack.eventbus.v2.observability.EventMdcContext;
@@ -391,7 +391,7 @@ public final class NatsDurableEventConsumerManager implements EventConsumerManag
             CloudEvent event;
             try {
                 event = codec.decode(msg);
-            } catch (EventSerializationException ex) {
+            } catch (CvpEventSerializationException ex) {
                 log.error("Poison pill CloudEvent decode failure on durable consumer '{}' subject '{}': {}",
                         binding.durableName(), binding.natsSubject(), ex.getMessage(), ex);
                 routeRawToDlq(binding, msg, "decode-failure: " + ex.getMessage(), deliveryCountOf(msg));
@@ -437,14 +437,14 @@ public final class NatsDurableEventConsumerManager implements EventConsumerManag
             BatchAckDecision<TrackedCloudItem> decision =
                     BatchAckDecision.evaluate(pending, ackedIds, binding.maxDeliver());
             finalizeCloudDecision(binding, decision, binding.nakDelay());
-        } catch (NonRetryableEventException ex) {
+        } catch (CvpNonRetryableEventException ex) {
             log.error("Non-retryable error in durable handler '{}' on subject '{}': {}",
                     binding.durableName(), binding.natsSubject(), ex.getMessage(), ex);
             for (TrackedCloudItem item : pending) {
                 routeCloudEventToDlq(binding, item.event(), ex.getMessage(), item.deliveredCount());
                 safeTerm(item.message());
             }
-        } catch (RetryableEventException ex) {
+        } catch (CvpRetryableEventException ex) {
             Duration delay = ex.retryDelay().orElse(binding.nakDelay());
             log.warn("Retryable error in durable handler '{}' on subject '{}' (delay={}): {}",
                     binding.durableName(), binding.natsSubject(), delay, ex.getMessage());
@@ -504,14 +504,14 @@ public final class NatsDurableEventConsumerManager implements EventConsumerManag
             BatchAckDecision<TrackedRawItem> decision =
                     BatchAckDecision.evaluate(pending, ackedIds, binding.maxDeliver());
             finalizeRawDecision(binding, decision, binding.nakDelay());
-        } catch (NonRetryableEventException ex) {
+        } catch (CvpNonRetryableEventException ex) {
             log.error("Non-retryable error in durable raw handler '{}' on subject '{}': {}",
                     binding.durableName(), binding.natsSubject(), ex.getMessage(), ex);
             for (TrackedRawItem item : pending) {
                 routeRawToDlq(binding, item.message(), ex.getMessage(), item.deliveredCount());
                 safeTerm(item.message());
             }
-        } catch (RetryableEventException ex) {
+        } catch (CvpRetryableEventException ex) {
             Duration delay = ex.retryDelay().orElse(binding.nakDelay());
             log.warn("Retryable error in durable raw handler '{}' on subject '{}' (delay={}): {}",
                     binding.durableName(), binding.natsSubject(), delay, ex.getMessage());
@@ -626,7 +626,7 @@ public final class NatsDurableEventConsumerManager implements EventConsumerManag
             StreamContext streamContext = connection.getStreamContext(binding.streamName());
             return streamContext.createOrUpdateConsumer(consumerConfig);
         } catch (IOException | JetStreamApiException ex) {
-            throw new EventBusException(
+            throw new CvpEventBusException(
                     "Failed to provision/regenerate durable JetStream consumer '" + binding.durableName()
                             + "' on stream '" + binding.streamName() + "'", ex);
         } finally {
@@ -699,7 +699,7 @@ public final class NatsDurableEventConsumerManager implements EventConsumerManag
                 log.info("Auto-provisioned JetStream stream '{}' with subjects {}", streamName, requiredSubjects);
             }
         } catch (IOException | JetStreamApiException ex) {
-            throw new EventBusException("Failed to provision JetStream stream '" + streamName + "'", ex);
+            throw new CvpEventBusException("Failed to provision JetStream stream '" + streamName + "'", ex);
         } finally {
             provisionLock.unlock();
         }
@@ -711,7 +711,7 @@ public final class NatsDurableEventConsumerManager implements EventConsumerManag
             return null;
         }
         if (!(raw instanceof CvpNatsHandlerConfigCustomizer natsCustomizer)) {
-            throw new InvalidEventHandlerException(
+            throw new CvpInvalidEventHandlerException(
                     "Durable NATS handler " + handler.getClass().getName()
                             + " must return CvpNatsHandlerConfigCustomizer from configCustomizer(), got "
                             + raw.getClass().getName());

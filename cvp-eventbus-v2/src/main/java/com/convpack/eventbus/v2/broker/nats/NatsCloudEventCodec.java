@@ -3,7 +3,7 @@ package com.convpack.eventbus.v2.broker.nats;
 import com.convpack.eventbus.v2.api.CvpContentMode;
 import com.convpack.eventbus.v2.api.EventSerializer;
 import com.convpack.eventbus.v2.api.RawEvent;
-import com.convpack.eventbus.v2.api.exception.EventSerializationException;
+import com.convpack.eventbus.v2.api.exception.CvpEventSerializationException;
 import com.convpack.eventbus.v2.serializer.CompositeEventSerializer;
 import io.cloudevents.CloudEvent;
 import io.cloudevents.CloudEventData;
@@ -87,7 +87,7 @@ public final class NatsCloudEventCodec {
      * Decodes a NATS {@link Message} into a CloudEvents v1.0 {@link CloudEvent}, automatically
      * detecting Structured vs. Binary Content Mode.
      *
-     * @throws EventSerializationException if wire headers or body are invalid (poison pill)
+     * @throws CvpEventSerializationException if wire headers or body are invalid (poison pill)
      */
     public CloudEvent decode(Message message) {
         Objects.requireNonNull(message, "message must not be null");
@@ -203,7 +203,7 @@ public final class NatsCloudEventCodec {
 
     private CloudEvent decodeStructured(byte[] body, String contentType) {
         if (body == null || body.length == 0) {
-            throw new EventSerializationException("Structured CloudEvent message has an empty body");
+            throw new CvpEventSerializationException("Structured CloudEvent message has an empty body");
         }
         if (serializer instanceof CompositeEventSerializer composite) {
             return composite.deserializeStructured(body, contentType);
@@ -213,7 +213,7 @@ public final class NatsCloudEventCodec {
 
     private CloudEvent decodeBinary(Headers headers, byte[] body, String contentType) {
         if (headers == null || headers.isEmpty()) {
-            throw new EventSerializationException("Binary-mode NATS message is missing CloudEvents headers");
+            throw new CvpEventSerializationException("Binary-mode NATS message is missing CloudEvents headers");
         }
 
         String id = getCeAttribute(headers, "id");
@@ -222,11 +222,11 @@ public final class NatsCloudEventCodec {
         String specversion = getCeAttribute(headers, "specversion");
 
         if (id == null || source == null || type == null) {
-            throw new EventSerializationException(
+            throw new CvpEventSerializationException(
                     "Missing required CloudEvents v1.0 attributes (id=" + id + ", source=" + source + ", type=" + type + ")");
         }
         if (specversion != null && !"1.0".equals(specversion)) {
-            throw new EventSerializationException("Unsupported CloudEvents specversion: " + specversion);
+            throw new CvpEventSerializationException("Unsupported CloudEvents specversion: " + specversion);
         }
 
         try {
@@ -272,7 +272,7 @@ public final class NatsCloudEventCodec {
 
             return builder.build();
         } catch (RuntimeException ex) {
-            throw new EventSerializationException("Failed to decode binary CloudEvent from NATS message", ex);
+            throw new CvpEventSerializationException("Failed to decode binary CloudEvent from NATS message", ex);
         }
     }
 

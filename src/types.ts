@@ -73,6 +73,7 @@ export interface ArchitectureDocResponse {
   version: EventBusVersion;
   title: string;
   summary: string;
+  brokerSupportTable?: DataStrategyTable;
   mermaid: string;
   layers: SequenceDiagramLayer[];
   dataStrategyTables: DataStrategyTable[];
@@ -81,7 +82,16 @@ export interface ArchitectureDocResponse {
   rawMarkdown: string;
 }
 
+export interface IntegrationGuideDocResponse {
+  sourcePath: string;
+  rawMarkdown: string;
+}
+
+export type ComparisonDocResponse = IntegrationGuideDocResponse;
+
 export type ActiveView =
+  | 'guide'
+  | 'comparison'
   | 'overview'
   | 'architecture'
   | 'sequences'

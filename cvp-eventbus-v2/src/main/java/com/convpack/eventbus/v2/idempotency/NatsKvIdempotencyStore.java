@@ -1,6 +1,6 @@
 package com.convpack.eventbus.v2.idempotency;
 
-import com.convpack.eventbus.v2.api.exception.EventBusException;
+import com.convpack.eventbus.v2.api.exception.CvpEventBusException;
 import io.nats.client.Connection;
 import io.nats.client.JetStreamApiException;
 import io.nats.client.KeyValue;
@@ -69,7 +69,7 @@ public final class NatsKvIdempotencyStore implements CvpEventBusIdempotencyStore
             }
             return Optional.ofNullable(entry.getValueAsString());
         } catch (IOException | JetStreamApiException ex) {
-            throw new EventBusException(
+            throw new CvpEventBusException(
                     "Failed to read idempotency key '" + key + "' from NATS KV bucket '" + bucketName + "'", ex);
         }
     }
@@ -81,7 +81,7 @@ public final class NatsKvIdempotencyStore implements CvpEventBusIdempotencyStore
         try {
             resolveKeyValue().put(key, value);
         } catch (IOException | JetStreamApiException ex) {
-            throw new EventBusException(
+            throw new CvpEventBusException(
                     "Failed to write idempotency key '" + key + "' to NATS KV bucket '" + bucketName + "'", ex);
         }
     }
@@ -98,7 +98,7 @@ public final class NatsKvIdempotencyStore implements CvpEventBusIdempotencyStore
         try {
             resolveKeyValue().delete(key);
         } catch (IOException | JetStreamApiException ex) {
-            throw new EventBusException(
+            throw new CvpEventBusException(
                     "Failed to delete idempotency key '" + key + "' from NATS KV bucket '" + bucketName + "'", ex);
         }
     }
@@ -115,12 +115,12 @@ public final class NatsKvIdempotencyStore implements CvpEventBusIdempotencyStore
             if (ex.getApiErrorCode() == NO_MESSAGE_FOUND_ERR_CODE) {
                 return;
             }
-            throw new EventBusException("Failed to clear NATS KV bucket '" + bucketName + "'", ex);
+            throw new CvpEventBusException("Failed to clear NATS KV bucket '" + bucketName + "'", ex);
         } catch (IOException | InterruptedException ex) {
             if (ex instanceof InterruptedException) {
                 Thread.currentThread().interrupt();
             }
-            throw new EventBusException("Failed to clear NATS KV bucket '" + bucketName + "'", ex);
+            throw new CvpEventBusException("Failed to clear NATS KV bucket '" + bucketName + "'", ex);
         }
     }
 

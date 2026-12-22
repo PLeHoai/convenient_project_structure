@@ -20,7 +20,7 @@ import java.util.List;
  *   <li>If {@link #useCloudEvent()} returns {@code false}, the implementing class
  *       <strong>must</strong> override {@link #handleRaw(List)}.</li>
  *   <li>Failing to override the matching method causes immediate fail-fast startup rejection
- *       via {@link com.convpack.eventbus.v2.api.exception.InvalidEventHandlerException}.</li>
+ *       via {@link com.convpack.eventbus.v2.api.exception.CvpInvalidEventHandlerException}.</li>
  * </ul>
  *
  * <p><strong>User-Finalized Ack / Nak Semantics (Durable Consumers):</strong>

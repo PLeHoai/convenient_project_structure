@@ -214,6 +214,28 @@ async function startServer(): Promise<void> {
     }
   });
 
+  app.get('/api/workspace/guide', async (_req, res) => {
+    const relPath = 'cvp-eventbus-v2/docs/INTEGRATION_GUIDE.md';
+    const fullPath = path.join(WORKSPACE_ROOT, relPath);
+    try {
+      const rawMarkdown = await fs.readFile(fullPath, 'utf-8');
+      res.json({ sourcePath: relPath, rawMarkdown });
+    } catch {
+      res.status(404).json({ error: `Integration guide not found at ${relPath}` });
+    }
+  });
+
+  app.get('/api/workspace/comparison', async (_req, res) => {
+    const relPath = 'cvp-eventbus-v2/docs/V1_VS_V2_COMPARISON.md';
+    const fullPath = path.join(WORKSPACE_ROOT, relPath);
+    try {
+      const rawMarkdown = await fs.readFile(fullPath, 'utf-8');
+      res.json({ sourcePath: relPath, rawMarkdown });
+    } catch {
+      res.status(404).json({ error: `Comparison report not found at ${relPath}` });
+    }
+  });
+
   if (process.env.NODE_ENV === 'production') {
     const distDir = path.join(WORKSPACE_ROOT, 'dist');
     app.use(express.static(distDir));

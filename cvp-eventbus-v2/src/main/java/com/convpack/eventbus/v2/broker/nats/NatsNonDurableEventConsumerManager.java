@@ -7,8 +7,8 @@ import com.convpack.eventbus.v2.api.CvpEventBusSubjects;
 import com.convpack.eventbus.v2.api.CvpEventHandler;
 import com.convpack.eventbus.v2.api.EventConsumerManager;
 import com.convpack.eventbus.v2.api.RawEvent;
-import com.convpack.eventbus.v2.api.exception.EventSerializationException;
-import com.convpack.eventbus.v2.api.exception.InvalidEventHandlerException;
+import com.convpack.eventbus.v2.api.exception.CvpEventSerializationException;
+import com.convpack.eventbus.v2.api.exception.CvpInvalidEventHandlerException;
 import com.convpack.eventbus.v2.idempotency.CvpEventBusIdempotencyStore;
 import com.convpack.eventbus.v2.idempotency.IdempotencyKeyBuilder;
 import com.convpack.eventbus.v2.observability.EventMdcContext;
@@ -334,7 +334,7 @@ public final class NatsNonDurableEventConsumerManager implements EventConsumerMa
             CloudEvent event;
             try {
                 event = codec.decode(msg);
-            } catch (EventSerializationException ex) {
+            } catch (CvpEventSerializationException ex) {
                 log.error("CloudEvent decode failure on non-durable handler '{}' subject '{}': {}",
                         binding.scopeName(), binding.natsSubject(), ex.getMessage(), ex);
                 continue;
@@ -485,7 +485,7 @@ public final class NatsNonDurableEventConsumerManager implements EventConsumerMa
             return null;
         }
         if (!(raw instanceof CvpNatsHandlerConfigCustomizer natsCustomizer)) {
-            throw new InvalidEventHandlerException(
+            throw new CvpInvalidEventHandlerException(
                     "Non-durable NATS handler " + handler.getClass().getName()
                             + " must return CvpNatsHandlerConfigCustomizer from configCustomizer(), got "
                             + raw.getClass().getName());

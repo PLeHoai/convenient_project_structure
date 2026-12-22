@@ -11,7 +11,7 @@ import java.util.Optional;
  * (for Binary Mode) and full {@link CloudEvent} envelopes to/from bytes (for Structured Mode).
  *
  * <p>Implementations must be thread-safe and throw
- * {@link com.convpack.eventbus.v2.api.exception.EventSerializationException} on malformed payloads
+ * {@link com.convpack.eventbus.v2.api.exception.CvpEventSerializationException} on malformed payloads
  * so durable consumers treat them as non-retryable poison pills.
  */
 public interface EventSerializer {

@@ -43,5 +43,5 @@ sequenceDiagram
 
 | Layer | Java Classes | Key Responsibility |
 | --- | --- | --- |
-| Non-Durable Manager | `NatsNonDurableEventConsumerManager`, `CvpNatsHandlerConfigCustomizer` | Applies `queueGroup`, `fetchTimeout`, `batchWindow`, and `consumerRegenBackoff` overrides for high-throughput ephemeral Core NATS handlers. |
-| Graceful Shutdown | `CvpEventBusV2Lifecycle`, `NatsDurableEventConsumerManager`, `NatsNonDurableEventConsumerManager` | Stops accepting new batches, awaits active in-flight batch completion up to `shutdown-drain-timeout`, cancels heartbeats, and closes `Connection` last. |
+| Non-Durable Manager | `NatsNonDurableEventConsumerManager`, `CvpNatsHandlerConfigCustomizer` | Applies `queueGroup`, `fetchTimeout`, `batchWindow`, and `consumerRegenBackoff` overrides. Pre-handler `CvpEventSerializationException` decode failures and any `RuntimeException` / `Cvp*Exception` thrown by the handler are logged at `ERROR` and dropped (no retry, `retryDelay` ignored, no DLQ, no `term`; idempotency keys stay `"0"`). |
+| Graceful Shutdown | `CvpEventBusV2Lifecycle`, `NatsDurableEventConsumerManager`, `NatsNonDurableEventConsumerManager` | Shared `SmartLifecycle` drain pattern across brokers: stops accepting new batches, awaits active in-flight batch completion up to `shutdown-drain-timeout`, cancels heartbeats, and closes broker `Connection` last. |

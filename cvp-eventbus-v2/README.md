@@ -1,6 +1,16 @@
-# `cvp-eventbus-v2` — Declarative CloudEvents v1.0 & Raw EventBus (NATS.io)
+# `cvp-eventbus-v2` — Declarative CloudEvents v1.0 & Raw EventBus
 
-`cvp-eventbus-v2` provides a zero-boilerplate, declarative Spring Boot event bus built on Java 21, CloudEvents v1.0, Jackson 3, `cvp-proto` (compiled at build time from repository-root `./proto`), and official NATS.io (`io.nats:jnats`).
+`cvp-eventbus-v2` provides a **broker-agnostic**, zero-boilerplate Spring Boot event bus built on Java 21, CloudEvents v1.0, Jackson 3, and `cvp-proto` (compiled at build time from repository-root `./proto`).
+
+> **Broker-Agnostic Shared Core:** All core contracts (`CvpEventHandler`, `CvpEventPublisher`, `CvpEventBusSubject` / `CvpEventBusSubjects`, `CvpCloudEventFactory`, `EventSerializer`, `CvpEventBusIdempotencyStore`, `CvpEventBusDurableStreamInitializer`, base customizer interfaces, and all five `Cvp*Exception` classes) are designed for **all** `CvpBrokerType` backends — **not only NATS.io**.
+
+### Broker Tech Stack Support
+
+| Broker (`CvpBrokerType`) | Status | Notes |
+| --- | --- | --- |
+| **NATS.io (`NATS`)** | **Implemented** | Core NATS (fire-and-forget) & JetStream Pull (durable), `jnats 2.27.0`, `NatsKvIdempotencyStore`, `CvpNatsHandlerConfigCustomizer`, `CvpNatsStreamConfigCustomizer` |
+| **Apache Kafka (`KAFKA`)** | **Planned — Not yet implemented** | Reserved in `CvpBrokerType.KAFKA`; will implement the exact same shared contracts and CloudEvents `ce_` header binding in a future update |
+| **RabbitMQ (`RABBITMQ`)** | **Planned — Not yet implemented** | Reserved in `CvpBrokerType.RABBITMQ`; will implement the exact same shared contracts and AMQP `cloudEvents:` property binding in a future update |
 
 ---
 
@@ -120,7 +130,7 @@ public class TelemetryRawHandler implements CvpEventHandler {
 }
 ```
 
-> **Fail-Fast Validation:** If `useCloudEvent() == true` and `handle(List<CloudEvent>)` is not overridden—or `useCloudEvent() == false` and `handleRaw(List<RawEvent>)` is not overridden—startup fails immediately with `InvalidEventHandlerException`.
+> **Fail-Fast Validation:** If `useCloudEvent() == true` and `handle(List<CloudEvent>)` is not overridden—or `useCloudEvent() == false` and `handleRaw(List<RawEvent>)` is not overridden—startup fails immediately with `CvpInvalidEventHandlerException`.
 
 ---
 
@@ -137,16 +147,20 @@ public class TelemetryRawHandler implements CvpEventHandler {
 
 ## 4. User-Finalized Ack/Nak & Max Deliveries (`maxDeliver = 3` → DLQ)
 
-| Handler Return / Exception | Durable Manager Action |
+| Handler Return / Exception | Durable Manager Action (NATS JetStream) |
 |---|---|
 | `return null` | Marks all items `"1"` (if idempotency enabled) and **ACKs all** |
-| `return List.of()` | **NAKs entire batch** (strict-order whole-batch redelivery) |
-| `return subset` | Marks returned items `"1"` + **ACKs** them; **NAKs** omitted items |
-| `RetryableEventException` / `RuntimeException` | **NAKs** entire pending batch |
-| `NonRetryableEventException` / decode failure | Routes to `<subject>.dlq` and **TERMs** immediately |
+| `return List.of()` | Leaves items `"0"` and **NAKs entire batch** (strict-order whole-batch redelivery) |
+| `return subset` | Marks returned items `"1"` + **ACKs** them; leaves omitted `"0"` and **NAKs** omitted items |
+| `CvpRetryableEventException` | Leaves pending batch `"0"` and **NAKs** entire batch using `retryDelay().orElse(defaultNakDelay)` (up to `maxDeliver`) |
+| `RuntimeException` (other) | Leaves pending batch `"0"` and **NAKs** entire batch with default `nakDelay` (up to `maxDeliver`) |
+| `CvpNonRetryableEventException` / `CvpEventSerializationException` (inside handler) | Leaves pending batch `"0"`, publishes **entire pending batch** to `<subject>.dlq`, and **TERMs** immediately |
+| Pre-handler `CvpEventSerializationException` (decode failure) | Isolates failing message: publishes raw frame to `<subject>.dlq` and **TERMs** individually; valid siblings still run |
 
-Every `nak` respects the broker's registered `maxDeliver` (default `3`):
-- Deliveries `1` and `2`: calls `nakWithDelay(nakDelay)` for broker redelivery.
+> **Non-Durable (Core NATS) Note:** Fire-and-forget consumers catch all `RuntimeException` / `Cvp*Exception` subclasses identically — logged at `ERROR` and dropped (no retry, no `retryDelay`, no DLQ, no `term`). See [Section 9 of the Integration Guide](./docs/INTEGRATION_GUIDE.md#9-error-handling-cvpexception-behavior-batch-acknak--dlq) for the full shared contract, NATS.io behavior matrix, code examples, and developer best practices.
+
+Every `nak` on durable consumers respects the broker's registered `maxDeliver` (default `3`):
+- Deliveries `1` and `2`: calls `nakWithDelay(delay)` for broker redelivery.
 - Delivery `3` (`deliveredCount >= maxDeliver`): publishes the message to `<original_subject>.dlq` with `cvp-dlq-reason`, `cvp-dlq-original-subject`, and `cvp-dlq-delivery-count` headers, and calls `term()`.
 
 ---
@@ -243,8 +257,11 @@ All `.proto` schema definitions live in the repository-root `./proto/` directory
 
 ---
 
-## 9. Architecture, Design Decisions & Sequence Flows
+## 9. Developer Guide, Architecture & Sequence Flows
 
-- [Architecture, Data Strategy & Key Decisions (ADRs)](./docs/ARCHITECTURE_AND_DECISIONS.md) — System architecture diagram, layered responsibilities, two-phase idempotency & ack/nak data strategy, and ADR-001 through ADR-008 trade-off rationale.
-- [Sequence Flow Diagrams](./docs/sequence-flows/README.md) — Five end-to-end Mermaid sequence diagrams covering two-phase startup, outbound publishing, durable batch processing + DLQ, self-healing consumer regeneration, and graceful shutdown.
+- [Developer Integration Guide](./docs/INTEGRATION_GUIDE.md) — Split into **Shared Core (Broker-Agnostic)** contracts, `Cvp*Exception` behavior & best practices, **NATS.io** (implemented), and reserved placeholders for **Apache Kafka** and **RabbitMQ** (planned).
+- [Architecture, Data Strategy & Key Decisions (ADRs)](./docs/ARCHITECTURE_AND_DECISIONS.md) — Broker-agnostic architecture diagram, broker tech stack support matrix, two-phase idempotency, exception handling & failure classification, and ADR-001 through ADR-008.
+- [Sequence Flow Diagrams](./docs/sequence-flows/README.md) — Five end-to-end Mermaid sequence diagrams illustrating the shared lifecycle and NATS.io reference implementation (startup, outbound publish, durable batch + `Cvp*Exception` / DLQ, self-healing, and graceful shutdown).
+- [`cvp-eventbus` (v1) vs. `cvp-eventbus-v2` Comparison Report](./docs/V1_VS_V2_COMPARISON.md) — Side-by-side comparison across architecture, abstraction, organization, developer UX, configuration, reliability, broker support, and migration checklist.
+
 

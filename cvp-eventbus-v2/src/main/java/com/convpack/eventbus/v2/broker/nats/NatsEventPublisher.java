@@ -6,7 +6,7 @@ import com.convpack.eventbus.v2.api.CvpEventBusSubject;
 import com.convpack.eventbus.v2.api.CvpEventPublisher;
 import com.convpack.eventbus.v2.api.PublishResult;
 import com.convpack.eventbus.v2.api.RawEvent;
-import com.convpack.eventbus.v2.api.exception.EventBusException;
+import com.convpack.eventbus.v2.api.exception.CvpEventBusException;
 import com.convpack.eventbus.v2.observability.EventMdcContext;
 import io.cloudevents.CloudEvent;
 import io.nats.client.Connection;
@@ -49,7 +49,7 @@ public final class NatsEventPublisher implements CvpEventPublisher {
         try {
             this.jetStream = connection.jetStream();
         } catch (IOException ex) {
-            throw new EventBusException("Failed to initialize NATS JetStream context", ex);
+            throw new CvpEventBusException("Failed to initialize NATS JetStream context", ex);
         }
     }
 
@@ -86,7 +86,7 @@ public final class NatsEventPublisher implements CvpEventPublisher {
                     event.getId(), event.getType(), natsSubject, ack.getStream(), ack.getSeqno());
             return PublishResult.durableConfirmed(event.getId(), natsSubject, ack.getStream(), ack.getSeqno());
         } catch (IOException | JetStreamApiException ex) {
-            throw new EventBusException(
+            throw new CvpEventBusException(
                     "Failed to durably publish CloudEvent id=" + event.getId()
                             + " to NATS JetStream subject '" + natsSubject + "'", ex);
         }
@@ -117,7 +117,7 @@ public final class NatsEventPublisher implements CvpEventPublisher {
                 .thenApply(ack -> PublishResult.durableConfirmed(
                         event.getId(), natsSubject, ack.getStream(), ack.getSeqno()))
                 .exceptionally(ex -> {
-                    throw new EventBusException(
+                    throw new CvpEventBusException(
                             "Async durable publish failed for CloudEvent id=" + event.getId()
                                     + " on NATS subject '" + natsSubject + "'", ex);
                 });
@@ -152,7 +152,7 @@ public final class NatsEventPublisher implements CvpEventPublisher {
                     rawEvent.eventId(), natsSubject, ack.getStream(), ack.getSeqno());
             return PublishResult.durableConfirmed(rawEvent.eventId(), natsSubject, ack.getStream(), ack.getSeqno());
         } catch (IOException | JetStreamApiException ex) {
-            throw new EventBusException(
+            throw new CvpEventBusException(
                     "Failed to durably publish RawEvent id=" + rawEvent.eventId()
                             + " to NATS JetStream subject '" + natsSubject + "'", ex);
         }
@@ -173,7 +173,7 @@ public final class NatsEventPublisher implements CvpEventPublisher {
                 .thenApply(ack -> PublishResult.durableConfirmed(
                         rawEvent.eventId(), natsSubject, ack.getStream(), ack.getSeqno()))
                 .exceptionally(ex -> {
-                    throw new EventBusException(
+                    throw new CvpEventBusException(
                             "Async durable raw publish failed for RawEvent id=" + rawEvent.eventId()
                                     + " on NATS subject '" + natsSubject + "'", ex);
                 });

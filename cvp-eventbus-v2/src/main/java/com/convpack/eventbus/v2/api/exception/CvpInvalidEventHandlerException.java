@@ -6,13 +6,13 @@ package com.convpack.eventbus.v2.api.exception;
  * {@code useCloudEvent() == true} without overriding {@code handle(List<CloudEvent>)},
  * or {@code useCloudEvent() == false} without overriding {@code handleRaw(List<RawEvent>)}).
  */
-public class InvalidEventHandlerException extends EventBusException {
+public class CvpInvalidEventHandlerException extends CvpEventBusException {
 
-    public InvalidEventHandlerException(String message) {
+    public CvpInvalidEventHandlerException(String message) {
         super(message);
     }
 
-    public InvalidEventHandlerException(String message, Throwable cause) {
+    public CvpInvalidEventHandlerException(String message, Throwable cause) {
         super(message, cause);
     }
 }

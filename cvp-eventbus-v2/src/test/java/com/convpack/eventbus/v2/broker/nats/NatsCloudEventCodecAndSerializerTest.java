@@ -3,7 +3,7 @@ package com.convpack.eventbus.v2.broker.nats;
 import com.convpack.eventbus.v2.api.CvpCloudEventFactory;
 import com.convpack.eventbus.v2.api.CvpContentMode;
 import com.convpack.eventbus.v2.api.RawEvent;
-import com.convpack.eventbus.v2.api.exception.EventSerializationException;
+import com.convpack.eventbus.v2.api.exception.CvpEventSerializationException;
 import com.convpack.eventbus.v2.serializer.CompositeEventSerializer;
 import com.convpack.eventbus.v2.serializer.JsonEventSerializer;
 import com.convpack.eventbus.v2.serializer.ProtobufEventSerializer;
@@ -86,13 +86,13 @@ class NatsCloudEventCodecAndSerializerTest {
     }
 
     @Test
-    void missingCloudEventsHeadersThrowsEventSerializationException() {
+    void missingCloudEventsHeadersThrowsCvpEventSerializationException() {
         NatsMessage malformed = NatsMessage.builder()
                 .subject("cvp.orders.created")
                 .data("not-a-cloudevent".getBytes(StandardCharsets.UTF_8))
                 .build();
 
         assertThatThrownBy(() -> codec.decode(malformed))
-                .isInstanceOf(EventSerializationException.class);
+                .isInstanceOf(CvpEventSerializationException.class);
     }
 }
