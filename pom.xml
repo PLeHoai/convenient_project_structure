@@ -44,7 +44,7 @@
 	</parent>
 
 	<modules>
-		<module>application</module>
+		<module>app-construct</module>
 		<module>cvp-security</module>
 		<module>cvp-common</module>
 		<module>cvp-proto</module>

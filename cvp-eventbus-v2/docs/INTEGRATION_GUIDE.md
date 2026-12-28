@@ -265,7 +265,7 @@ All properties are bound to `EventBusV2Properties` (`@Validated`) under prefix `
 |---|---|---|---|---|
 | `cvp.eventbus.enabled` | `boolean` | `true` | — | Master switch for all `cvp-eventbus-v2` auto-configuration beans. Set `false` in unit/slice tests that do not need messaging. |
 | `cvp.eventbus.cloudevents.source` | `URI` | `urn:convpack:application` | `@NotNull` | Default CloudEvents `source` URI stamped by `CvpCloudEventFactory`. **Always set per microservice** (e.g., `urn:convpack:order-service`). |
-| `cvp.eventbus.cloudevents.cvp-content-mode` | `CvpContentMode` | `BINARY` | `@NotNull` | Wire encoding mode: `BINARY` (recommended default — `ce-*` NATS headers + raw payload bytes) or `STRUCTURED` (full envelope in message body as `application/cloudevents+json` or `application/cloudevents+protobuf`). |
+| `cvp.eventbus.cloudevents.cvp-content-mode` | `CvpContentMode` | `BINARY` | `@NotNull` | Wire encoding mode: `BINARY` (recommended default — `ce-*` NATS headers + raw payload bytes) or `STRUCTURED` (full envelope in message body as `../../app-construct` or `../../app-construct`). |
 
 > **Important Property Name Check:** The property is `cvp.eventbus.cloudevents.cvp-content-mode` (not `content-mode`). Both publishers and consumers respect this binding, and `NatsCloudEventCodec` automatically decodes either mode on inbound messages.
 
@@ -1001,7 +1001,7 @@ class OrderEventFlowIT {
 - All five shared `Cvp*Exception` classes and their retry vs. dead-letter semantic contracts
 
 ### Reserved Integration Outline (For Future Update)
-- **CloudEvents Binding:** Official Kafka protocol binding using `ce_` headers (Binary Mode default) or Structured Mode (`application/cloudevents+json`, `application/cloudevents+protobuf`).
+- **CloudEvents Binding:** Official Kafka protocol binding using `ce_` headers (Binary Mode default) or Structured Mode (`../../app-construct`, `../../app-construct`).
 - **Topology & Routing:** Topic / consumer-group mapping and topic initializer equivalent of `CvpEventBusDurableStreamInitializer`.
 - **Customizer Slot:** Broker-typed handler and topic customizers implementing `CvpEventBusHandlerConfigCustomizer` / `CvpEventBusStreamConfigCustomizer`.
 - **Error & DLQ Contract:** Map `CvpRetryableEventException` (with optional `retryDelay`) to retry backoff / retry topics up to max deliveries, and `CvpNonRetryableEventException` / `CvpEventSerializationException` straight to dead-letter topic (DLT).
