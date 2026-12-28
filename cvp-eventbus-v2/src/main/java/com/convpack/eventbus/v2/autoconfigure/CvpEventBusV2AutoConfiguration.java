@@ -343,8 +343,10 @@ public class CvpEventBusV2AutoConfiguration {
                 ObjectProvider<CvpEventBusIdempotencyStore> storeProvider,
                 NatsConsumerSettings settings
         ) {
-            CvpEventBusIdempotencyStore effectiveStore =
-                    customStoreProvider.getIfAvailable(storeProvider::getObject);
+            CvpEventBusIdempotencyStore effectiveStore = customStoreProvider.getIfAvailable();
+            if (effectiveStore == null) {
+                effectiveStore = storeProvider.getIfAvailable();
+            }
             return new NatsDurableEventConsumerManager(connection, codec, effectiveStore, settings);
         }
 
@@ -357,8 +359,10 @@ public class CvpEventBusV2AutoConfiguration {
                 ObjectProvider<CvpEventBusIdempotencyStore> storeProvider,
                 NatsConsumerSettings settings
         ) {
-            CvpEventBusIdempotencyStore effectiveStore =
-                    customStoreProvider.getIfAvailable(storeProvider::getObject);
+            CvpEventBusIdempotencyStore effectiveStore = customStoreProvider.getIfAvailable();
+            if (effectiveStore == null) {
+                effectiveStore = storeProvider.getObject();
+            }
             return new NatsNonDurableEventConsumerManager(connection, codec, effectiveStore, settings);
         }
     }
