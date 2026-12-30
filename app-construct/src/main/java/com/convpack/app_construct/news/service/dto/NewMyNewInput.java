@@ -1,4 +1,4 @@
-package com.convpack.news.service.dto;
+package com.convpack.app_construct.news.service.dto;
 
 import com.convpack.repo.CvpSnapUserInfo;
 import lombok.AccessLevel;

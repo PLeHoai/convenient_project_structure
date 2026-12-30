@@ -33,7 +33,7 @@ Statuses below are engineering readiness estimates based on the current codebase
 | [`proto/`](./proto/) | **On Developing** *(Schema Source)* | Repository-root single source of truth for shared Protobuf contracts (currently contains `order_events.proto`). Consumed automatically by `cvp-proto`. | `1` `.proto` | [`order_events.proto`](./proto/order_events.proto) |
 | [`cvp-common`](./cvp-common/) | **On Developing** *(Early)* | Shared datetime configuration/utilities (`CvpDatetimeConfig`, `CvpDatetimeUtils`, `CvpTimezone`) and repository audit helpers (`CvpSnapUserInfo`, `RepoModelCreator`, `RepoModelUpdater`). Needs tests and standard Spring Boot `AutoConfiguration.imports` registration (`CvpCommonAutoConfig` is currently in the default package). | `7` / `0` Java | [`pom.xml`](./cvp-common/pom.xml) · No standalone README yet |
 | [`cvp-security`](./cvp-security/) | **On Developing** *(Early Draft)* | Minimal Spring Security starter draft with `CvpSecurityConfig` (conditional `SecurityFilterChain` toggled by `cvp-security.enabled`, CSRF/CORS currently commented out) and `CvpUserInfo`. Needs authentication wiring and tests before production use. | `2` / `0` Java | [`pom.xml`](./cvp-security/pom.xml) · No standalone README yet |
-| [`app-construct`](./app-construct/) | **Template / Sample App** | Reference layered Spring Boot Web + Security skeleton (`controller` → `usecase` → `service` → `repo` under `com.convpack.news`) wired to `cvp-common` and `cvp-security`. Optional starters (JPA, Actuator, OpenAPI, test starters) remain commented out in `pom.xml`. | `18` / `0` Java | [`pom.xml`](app-construct/pom.xml) · No standalone README yet |
+| [`app-construct`](./app-construct/) | **Template / Sample App** | Reference layered Spring Boot Web + Security blueprint (`controller` → `usecase` → `service` → `repo` under `com.convpack.app_construct.*`) wired to `cvp-common` and `cvp-security` for scaffolding new services or skills. Optional starters (JPA, Actuator, OpenAPI, test starters) remain commented out in `pom.xml`. | `18` / `0` Java | [README](./app-construct/README.md) · [`pom.xml`](./app-construct/pom.xml) |
 | **Explorer Web App** ([`src/`](./src/), [`server.ts`](./server.ts)) | **Ready to Use** *(Internal Docs Tool)* | Interactive React + Vite + Express UI serving live repository summaries, parsed Protobuf schemas, Architecture & ADRs, Mermaid sequence diagrams, wire format inspector, code/YAML generators, Integration Guide, and `v1` vs `v2` decision helper. | Node.js / TS | [`package.json`](./package.json) |
 
 ### Status Legend
@@ -71,6 +71,9 @@ Statuses below are engineering readiness estimates based on the current codebase
 
 ### Cross-Version Comparison
 - [`cvp-eventbus` (v1) vs. `cvp-eventbus-v2` Comparison Report](./cvp-eventbus-v2/docs/V1_VS_V2_COMPARISON.md) — Side-by-side comparison across architecture, abstractions, organization, developer UX, configuration, reliability, broker support, trade-offs, and the `v1 → v2` migration checklist.
+
+### `app-construct` (Service Blueprint)
+- [Blueprint README](./app-construct/README.md) — Package boundary (`com.convpack.app_construct.*`), four-layer slice conventions (`controller` → `usecase` → `service` → `repo`), `RepoModelCreator` / `RepoModelUpdater` pattern, and checklist for scaffolding new repositories or skills.
 
 ---
 

@@ -1,6 +1,6 @@
-package com.convpack.news.service.dto;
+package com.convpack.app_construct.news.service.dto;
 
-import com.convpack.news.repo.model.MyNew;
+import com.convpack.app_construct.news.repo.model.MyNew;
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;

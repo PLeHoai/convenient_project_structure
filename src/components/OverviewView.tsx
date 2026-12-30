@@ -20,7 +20,8 @@ const MODULE_DESCRIPTIONS: Record<string, string> = {
     'EventBus v1 with explicit AckContext, JSON/Protobuf serializers, and NATS/Console/Kafka adapters',
   'cvp-common': 'Shared platform utilities, datetime config, and base repository abstractions',
   'cvp-security': 'Spring Security filter chain and user security auto-configuration',
-  application: 'Sample Spring Boot host application wiring platform libraries',
+  'app-construct':
+    'Reusable Spring Boot service blueprint (com.convpack.app_construct.*) for scaffolding new repositories and skills',
 };
 
 const DEFAULT_FILE_BY_VERSION: Record<EventBusVersion, string> = {

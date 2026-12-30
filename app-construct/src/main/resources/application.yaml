@@ -1,6 +1,6 @@
 spring:
   application:
-    name: project-template
+    name: app-construct
 
 
 server:

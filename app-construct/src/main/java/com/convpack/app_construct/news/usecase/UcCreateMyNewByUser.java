@@ -1,7 +1,7 @@
-package com.convpack.news.usecase;
+package com.convpack.app_construct.news.usecase;
 
-import com.convpack.news.controller.dto.CreateMyNewReq;
-import com.convpack.news.repo.model.MyNew;
+import com.convpack.app_construct.news.controller.dto.CreateMyNewReq;
+import com.convpack.app_construct.news.repo.model.MyNew;
 import com.convpack.user.CvpUserInfo;
 
 import java.time.OffsetDateTime;

@@ -1,6 +1,6 @@
-package com.convpack.news.repo;
+package com.convpack.app_construct.news.repo;
 
-import com.convpack.news.repo.model.MyNew;
+import com.convpack.app_construct.news.repo.model.MyNew;
 import jakarta.validation.constraints.NotNull;
 
 import java.util.List;

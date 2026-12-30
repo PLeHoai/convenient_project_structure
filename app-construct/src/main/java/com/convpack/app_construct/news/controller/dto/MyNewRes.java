@@ -1,4 +1,4 @@
-package com.convpack.news.controller.dto;
+package com.convpack.app_construct.news.controller.dto;
 
 import lombok.Getter;
 import lombok.NoArgsConstructor;

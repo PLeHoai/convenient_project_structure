@@ -1,10 +1,10 @@
-package com.convpack.news.service;
+package com.convpack.app_construct.news.service;
 
-import com.convpack.news.repo.MyNewRepo;
-import com.convpack.news.repo.model.MyNew;
-import com.convpack.news.service.dto.NewMyNew;
-import com.convpack.news.service.dto.NewMyNewInput;
-import com.convpack.news.service.dto.UpdatedMyNew;
+import com.convpack.app_construct.news.repo.MyNewRepo;
+import com.convpack.app_construct.news.repo.model.MyNew;
+import com.convpack.app_construct.news.service.dto.NewMyNew;
+import com.convpack.app_construct.news.service.dto.NewMyNewInput;
+import com.convpack.app_construct.news.service.dto.UpdatedMyNew;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;

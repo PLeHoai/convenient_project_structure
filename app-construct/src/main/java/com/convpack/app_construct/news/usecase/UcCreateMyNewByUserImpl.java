@@ -1,9 +1,9 @@
-package com.convpack.news.usecase;
+package com.convpack.app_construct.news.usecase;
 
-import com.convpack.news.controller.dto.CreateMyNewReq;
-import com.convpack.news.repo.MyNewRepo;
-import com.convpack.news.repo.model.MyNew;
-import com.convpack.news.service.MyNewService;
+import com.convpack.app_construct.news.controller.dto.CreateMyNewReq;
+import com.convpack.app_construct.news.repo.MyNewRepo;
+import com.convpack.app_construct.news.repo.model.MyNew;
+import com.convpack.app_construct.news.service.MyNewService;
 import com.convpack.user.CvpUserInfo;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;

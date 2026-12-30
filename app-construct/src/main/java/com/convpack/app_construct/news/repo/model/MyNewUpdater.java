@@ -1,4 +1,4 @@
-package com.convpack.news.repo.model;
+package com.convpack.app_construct.news.repo.model;
 
 import com.convpack.repo.CvpSnapUserInfo;
 import com.convpack.repo.RepoModelUpdater;

@@ -1,7 +1,7 @@
-package com.convpack.news.controller;
+package com.convpack.app_construct.news.controller;
 
-import com.convpack.news.controller.dto.CreateMyNewReq;
-import com.convpack.news.controller.dto.MyNewRes;
+import com.convpack.app_construct.news.controller.dto.CreateMyNewReq;
+import com.convpack.app_construct.news.controller.dto.MyNewRes;
 import com.convpack.user.CvpUserInfo;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;

@@ -24,7 +24,7 @@ const ALLOWED_MODULES = [
   'cvp-eventbus',
   'cvp-common',
   'cvp-security',
-  'application',
+  'app-construct',
 ] as const;
 const ALLOWED_EXTENSIONS = new Set(['.java', '.proto', '.xml', '.yaml', '.yml', '.imports', '.md']);
 

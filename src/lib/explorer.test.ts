@@ -428,3 +428,62 @@ test('v1 vs v2 comparison report, decision helper, and cross-links stay complete
   const guideMd = await fs.readFile(path.join(ROOT, 'cvp-eventbus-v2', 'docs', 'INTEGRATION_GUIDE.md'), 'utf-8');
   assert.ok(guideMd.includes('./V1_VS_V2_COMPARISON.md'));
 });
+
+test('app-construct Java sources use com.convpack.app_construct.*, config/READMEs and Explorer stay synced', async () => {
+  const javaRoot = path.join(ROOT, 'app-construct', 'src', 'main', 'java');
+  const javaFiles: string[] = [];
+
+  async function collectJava(dir: string): Promise<void> {
+    for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        await collectJava(full);
+      } else if (entry.name.endsWith('.java')) {
+        javaFiles.push(full);
+      }
+    }
+  }
+
+  await collectJava(javaRoot);
+  assert.equal(javaFiles.length, 18, 'Expected 18 Java files in app-construct');
+
+  for (const file of javaFiles) {
+    const relDir = path.relative(javaRoot, path.dirname(file)).split(path.sep).join('.');
+    assert.ok(
+      relDir === 'com.convpack.app_construct' || relDir.startsWith('com.convpack.app_construct.'),
+      `Expected ${file} under com.convpack.app_construct.*`
+    );
+    const content = await fs.readFile(file, 'utf-8');
+    assert.ok(
+      content.includes(`package ${relDir};`),
+      `Expected package declaration "package ${relDir};" in ${file}`
+    );
+    assert.ok(
+      !content.includes('com.convpack.news'),
+      `Found stale com.convpack.news reference in ${file}`
+    );
+  }
+
+  const mainJava = await fs.readFile(
+    path.join(javaRoot, 'com', 'convpack', 'app_construct', 'Main.java'),
+    'utf-8'
+  );
+  assert.ok(mainJava.includes('@ComponentScan(basePackages = {"com.convpack"})'));
+
+  const appYaml = await fs.readFile(
+    path.join(ROOT, 'app-construct', 'src', 'main', 'resources', 'application.yaml'),
+    'utf-8'
+  );
+  assert.ok(appYaml.includes('name: app-construct'));
+
+  const moduleReadme = await fs.readFile(path.join(ROOT, 'app-construct', 'README.md'), 'utf-8');
+  assert.ok(moduleReadme.includes('com.convpack.app_construct.*'));
+
+  const rootReadme = await fs.readFile(path.join(ROOT, 'README.md'), 'utf-8');
+  assert.ok(rootReadme.includes('./app-construct/README.md'));
+  assert.ok(!rootReadme.includes('com.convpack.news'));
+
+  const serverTs = await fs.readFile(path.join(ROOT, 'server.ts'), 'utf-8');
+  assert.ok(serverTs.includes("'app-construct'"));
+  assert.ok(!serverTs.includes("'application'"));
+});
